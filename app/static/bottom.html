@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>底部研究 · 金融终端</title>
+<link rel="stylesheet" href="/static/common.css">
+<script src="/static/lib/echarts.min.js"></script>
+<style>
+/* ---------- 页面专属：底部研究 ---------- */
+#layout { display: flex; gap: 6px; padding: 6px; height: calc(100vh - 47px); }
+
+/* 左侧功能菜单 */
+#menu { width: 210px; flex: none; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow-y: auto; }
+#menu .m-hd { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--txt-bright); font-weight: 700; letter-spacing: 1px; font-size: 12.5px; flex: none; }
+#menu .m-hd i { font-style: normal; color: var(--gold); margin-right: 6px; }
+#menu .m-item { padding: 10px 14px; color: var(--txt-dim); cursor: pointer; border-left: 2px solid transparent; font-size: 12px; transition: all .15s; flex: none; }
+#menu .m-item:hover { color: var(--txt-bright); background: var(--bg3); }
+#menu .m-item.on { color: var(--gold); border-left-color: var(--gold); background: rgba(240,185,11,.05); }
+#menu .m-item .d { display: block; color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
+#menu .m-foot { margin-top: auto; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--txt-dim); font-size: 10px; line-height: 1.8; flex: none; }
+#menu .m-foot b { color: var(--txt-dim); }
+
+/* 右侧主区 */
+#content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#indexTabs { display: flex; gap: 6px; flex: none; }
+#indexTabs .tab { padding: 5px 16px; background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; color: var(--txt-dim); font-size: 12px; cursor: pointer; transition: all .15s; }
+#indexTabs .tab:hover { color: var(--txt-bright); }
+#indexTabs .tab.on { color: var(--gold); border-color: #5a4408; background: rgba(240,185,11,.06); }
+
+#cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; flex: none; }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.card .k { color: var(--txt-dim); font-size: 10.5px; }
+.card .v { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+.card .s { color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
+#regimeCard .v { font-size: 13.5px; }
+.pctbar { height: 4px; border-radius: 2px; background: var(--bg3); margin-top: 6px; position: relative; overflow: hidden; }
+.pctbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; }
+
+#chartPanel { flex: 1; min-height: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+#chartPanel .panel-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
+#chartPanel .panel-t { color: var(--txt-bright); font-size: 12.5px; font-weight: 700; letter-spacing: 1px; }
+#chartPanel .panel-t i { font-style: normal; color: var(--gold); margin-right: 6px; }
+#chartPanel .panel-sub { color: var(--txt-dim); font-size: 10.5px; }
+#chart { flex: 1; min-height: 0; }
+
+#extremes { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.xcard { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 11px; color: var(--txt-dim); }
+.xcard b { color: var(--txt-bright); font-family: var(--mono); font-weight: 700; font-size: 13px; margin-left: 6px; }
+.xcard .d { color: var(--txt-dim); font-size: 10px; margin-left: 6px; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<header id="hd">
+  <div class="brand">
+    <svg class="logo" width="26" height="26" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t"><b>金融终端</b><span>FIN·TERMINAL</span></div>
+  </div>
+  <span class="page-tag">底部研究</span>
+  <nav class="top-status">
+    <a href="/" class="badge">首页</a>
+    <a href="/futures" class="badge">期货专题</a>
+    <a href="/review" class="badge">复盘日报</a>
+    <a href="/sectors" class="badge">板块行业</a>
+    <a href="/valuation" class="badge">行业估值</a>
+    <a href="/bottom" class="badge on">底部研究</a>
+    <span class="clock" id="clock">--:--:--</span>
+  </nav>
+</header>
+
+<div id="layout">
+  <!-- 左侧功能菜单 -->
+  <aside id="menu">
+    <div class="m-hd"><i>◆</i>底部研究菜单</div>
+    <div class="m-item on" data-view="matrix">估值信号矩阵
+      <span class="d">利差分位 × PE/CAPE 分位交叉验证，识别"利率驱动的假信号"</span>
+    </div>
+    <div class="m-item" data-view="spread">股债利差
+      <span class="d">E/P − 10Y国债收益率，配合全历史分位与信号矩阵交叉验证</span>
+    </div>
+    <div class="m-item" data-view="erp">实际风险溢价
+      <span class="d">ERP = E/P − (10Y − CPI同比)，用实际利率剥离通胀因素</span>
+    </div>
+    <div class="m-item" data-view="cape">席勒 CAPE
+      <span class="d">指数价格 ÷ 通胀调整后的 10 年平均盈利，抹平盈利周期；看长窗口分位</span>
+    </div>
+    <div class="m-foot">
+      <b>方法论</b><br>
+      单一指标不作底部/顶部断言；<br>
+      利差分位高 + PE/CAPE 分位低 = 强信号；<br>
+      两者背离 = 弱信号（多为利率驱动）<br><br>
+      <b>数据边界</b><br>
+      PE/利差分位：2011-06 起约 15 年<br>
+      CAPE 分位：约 5.5 年（10 年盈利窗口所限）<br>
+      PE 为中证官方 TTM 口径
+    </div>
+  </aside>
+
+  <!-- 右侧内容 -->
+  <section id="content">
+    <div id="indexTabs"></div>
+
+    <div id="cards">
+      <div class="card" id="regimeCard"><div class="k">综合判定（分位矩阵）</div><div class="v" id="cRegime">—</div><div class="s" id="cRegimeS"></div></div>
+      <div class="card"><div class="k">利差分位（15年）</div><div class="v num" id="cSpreadPct">—</div><div class="pctbar"><i id="barSpread"></i></div><div class="s" id="cSpreadS"></div></div>
+      <div class="card"><div class="k">PE 分位（15年）</div><div class="v num" id="cPePct">—</div><div class="pctbar"><i id="barPe"></i></div><div class="s" id="cPeS"></div></div>
+      <div class="card"><div class="k">CAPE 分位</div><div class="v num" id="cCapePct">—</div><div class="pctbar"><i id="barCape"></i></div><div class="s" id="cCapeS"></div></div>
+      <div class="card"><div class="k">实际风险溢价</div><div class="v num" id="cRealErp">—</div><div class="s" id="cRealErpS"></div></div>
+      <div class="card"><div class="k">10Y 无风险利率</div><div class="v num" id="cRf">—</div><div class="s" id="cRfS"></div></div>
+    </div>
+
+    <div id="chartPanel">
+      <div class="panel-hd">
+        <span class="panel-t"><i>◆</i><span id="chartTitle">股债利差</span></span>
+        <span class="panel-sub" id="chartSub">股债利差 / 实际ERP / 席勒CAPE</span>
+      </div>
+      <div id="chart"></div>
+    </div>
+
+    <div id="extremes">
+      <div class="xcard" id="xSpread"></div>
+      <div class="xcard" id="xCape"></div>
+      <div class="xcard" id="xMean"></div>
+      <div class="xcard" id="xMacro"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let DATA = null, chart = null, view = "matrix", idx = "000300";
+
+/* 时钟 */
+setInterval(() => { $("clock").textContent = new Date().toTimeString().slice(0, 8); }, 1000);
+
+function fmt(v, n = 2) { return v === null || v === undefined ? "—" : Number(v).toFixed(n); }
+
+/* 分位条颜色：低=绿(便宜) 高=红(贵) 中=灰 */
+function pctColor(p) { return p <= 20 ? "#00cc99" : p >= 70 ? "#f36" : "#8b97a8"; }
+
+function render() {
+  if (!DATA || !DATA.indexes || !Object.keys(DATA.indexes).length) return;
+  if (!DATA.indexes[idx]) idx = Object.keys(DATA.indexes)[0];
+  const h = DATA.indexes[idx];
+  const cur = h.cur;
+
+  /* 图表标题跟随当前视图 */
+  const onMenu = document.querySelector("#menu .m-item.on");
+  if (onMenu) $("chartTitle").textContent = onMenu.childNodes[0].textContent.trim();
+
+  /* 指数页签 */
+  $("indexTabs").innerHTML = Object.keys(DATA.indexes)
+    .map(c => `<div class="tab${c === idx ? " on" : ""}" data-code="${c}">${DATA.indexes[c].name}</div>`).join("");
+
+  /* 摘要卡 */
+  const isMatrix = view === "matrix";
+  $("cRegime").textContent = cur.regime;
+  $("cRegime").className = "v " + (cur.spread_pct >= 70 && cur.pe_pct <= 30 ? "up" : cur.spread_pct <= 30 && cur.pe_pct >= 70 ? "down" : "flat");
+  $("cRegimeS").textContent = cur.quality || "";
+
+  $("cSpreadPct").textContent = fmt(cur.spread_pct, 1) + "%";
+  $("cSpreadPct").className = "v num";
+  $("barSpread").style.width = cur.spread_pct + "%";
+  $("barSpread").style.background = pctColor(cur.spread_pct);
+  $("cSpreadS").textContent = `当前利差 ${fmt(cur.spread)}% · E/P−10Y`;
+
+  $("cPePct").textContent = fmt(cur.pe_pct, 1) + "%";
+  $("cPePct").className = "v num";
+  $("barPe").style.width = cur.pe_pct + "%";
+  $("barPe").style.background = pctColor(100 - cur.pe_pct);
+  $("cPeS").textContent = `当前 PE ${fmt(cur.pe)} · 越低越便宜`;
+
+  $("cCapePct").textContent = fmt(cur.cape_pct, 1) + "%";
+  $("cCapePct").className = "v num";
+  $("barCape").style.width = cur.cape_pct + "%";
+  $("barCape").style.background = pctColor(100 - cur.cape_pct);
+  $("cCapeS").textContent = `当前 CAPE ${fmt(cur.cape)} · 中位数 ${fmt(h.cape_band.p50)}`;
+
+  $("cRealErp").textContent = fmt(cur.real_erp) + "%";
+  $("cRealErp").className = "v num " + (cur.real_erp > 0 ? "up" : "down");
+  $("cRealErpS").textContent = `E/P ${fmt(cur.ep)}% − 实际利率 ${fmt(cur.real_rf)}%`;
+
+  $("cRf").textContent = fmt(cur.rf, 3) + "%";
+  $("cRf").className = "v num";
+  $("cRfS").textContent = `实际利率 ${fmt(cur.real_rf)}% · CPI ${fmt(cur.cpi, 1)}%`;
+
+  /* 极值条 */
+  const nm = DATA.indexes[idx].name;
+  $("xSpread").innerHTML = `${nm} 利差 <b>${fmt(cur.spread)}%</b><span class="d">15年区间 ${fmt(h.extreme.spread_min)}~${fmt(h.extreme.spread_max)}%</span>`;
+  $("xCape").innerHTML = `${nm} CAPE <b>${fmt(cur.cape)}</b><span class="d">区间 ${fmt(h.extreme.cape_min)}~${fmt(h.extreme.cape_max)}</span>`;
+  $("xMean").innerHTML = `利差均值 <b>${fmt(h.extreme.spread_mean)}%</b><span class="d">当前偏离 ${fmt(cur.spread - h.extreme.spread_mean)}pct</span>`;
+  const rf = DATA.rf_last || {}, cpi = DATA.cpi_last || {};
+  $("xMacro").innerHTML = `10Y国债 <b>${fmt(rf.value, 3)}%</b><span class="d">${rf.date || ""} · CPI ${fmt(cpi.yoy, 1)}%(${cpi.month || ""})</span>`;
+
+  renderChart(h);
+}
+
+function renderChart(h) {
+  if (!chart) chart = echarts.init($("chart"));
+  const dates = h.dates;
+  const series = [];
+  let sub = "";
+  if (view === "matrix") {
+    sub = "利差(左轴) vs PE(右轴反向：低=便宜)。两者同时极端才构成强信号，背离即弱信号";
+    series.push(
+      { name: "股债利差", type: "line", data: h.spread, showSymbol: false, z: 5,
+        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" } },
+      { name: "PE(右轴)", type: "line", data: h.pe, showSymbol: false, z: 3, yAxisIndex: 1,
+        lineStyle: { color: "#4d9fff", width: 1.2, opacity: .85 }, itemStyle: { color: "#4d9fff" } },
+    );
+  } else if (view === "spread") {
+    sub = "E/P − 10Y国债收益率 · 全历史分位见摘要卡";
+    series.push(
+      { name: "股债利差", type: "line", data: h.spread, showSymbol: false, z: 5,
+        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" },
+        areaStyle: { color: "rgba(240,185,11,.10)" } },
+      { name: "盈利收益率 E/P", type: "line", data: h.ep, showSymbol: false, z: 3,
+        lineStyle: { color: "#4d9fff", width: 1.2, opacity: .85 }, itemStyle: { color: "#4d9fff" } },
+      { name: "10Y国债收益率", type: "line", data: h.rf, showSymbol: false, z: 3,
+        lineStyle: { color: "#8b97a8", width: 1.2, opacity: .85 }, itemStyle: { color: "#8b97a8" } },
+    );
+  } else if (view === "erp") {
+    sub = "实际ERP = E/P − (10Y − CPI同比) · 剥离通胀后的风险补偿";
+    series.push(
+      { name: "实际风险溢价 ERP", type: "line", data: h.real_erp, showSymbol: false, z: 5,
+        lineStyle: { color: "#00cc99", width: 2 }, itemStyle: { color: "#00cc99" },
+        areaStyle: { color: "rgba(0,204,153,.10)" } },
+      { name: "盈利收益率 E/P", type: "line", data: h.ep, showSymbol: false, z: 3,
+        lineStyle: { color: "#4d9fff", width: 1.2, opacity: .85 }, itemStyle: { color: "#4d9fff" } },
+      { name: "实际利率 10Y−CPI", type: "line", data: h.real_rf, showSymbol: false, z: 3,
+        lineStyle: { color: "#8b97a8", width: 1.2, opacity: .85 }, itemStyle: { color: "#8b97a8" } },
+    );
+    series[0].markLine = {
+      silent: true, symbol: "none",
+      lineStyle: { color: "#7d8b9e", type: "dashed", width: 1 },
+      label: { color: "#7d8b9e", fontSize: 10, formatter: "0" },
+      data: [{ yAxis: 0 }],
+    };
+  } else if (view === "cape") {
+    sub = `价格 ÷ 通胀调整后10年平均盈利 · 分位样本约5.5年（PE数据自2011-06起，10年盈利窗口所限）`;
+    const band = h.cape_band;
+    series.push(
+      { name: "席勒 CAPE", type: "line", data: h.cape, showSymbol: false, z: 5,
+        lineStyle: { color: "#4d9fff", width: 2 }, itemStyle: { color: "#4d9fff" } },
+    );
+    series[0].markLine = {
+      silent: true, symbol: "none",
+      data: [
+        { yAxis: band.p80, lineStyle: { color: "#f36", type: "dashed", width: 1 }, label: { color: "#f36", fontSize: 10, position: "insideEndTop", formatter: "80分位 " + fmt(band.p80) } },
+        { yAxis: band.p50, lineStyle: { color: "#7d8b9e", type: "dashed", width: 1 }, label: { color: "#7d8b9e", fontSize: 10, position: "insideEndTop", formatter: "中位数 " + fmt(band.p50) } },
+        { yAxis: band.p20, lineStyle: { color: "#00cc99", type: "dashed", width: 1 }, label: { color: "#00cc99", fontSize: 10, position: "insideEndBottom", formatter: "20分位 " + fmt(band.p20) } },
+      ],
+    };
+  }
+
+  chart.setOption({
+    backgroundColor: "transparent",
+    animation: false,
+    tooltip: {
+      trigger: "axis", backgroundColor: "#161c26", borderColor: "#2a3547",
+      textStyle: { color: "#c8d3e0", fontSize: 11 },
+      valueFormatter: (v) => v === null || v === undefined ? "—" : fmt(v),
+    },
+    legend: { top: 4, textStyle: { color: "#7d8b9e", fontSize: 10 }, itemWidth: 14, itemHeight: 7 },
+    grid: { left: 56, right: 20, top: 30, bottom: 64 },
+    xAxis: {
+      type: "category", data: dates, boundaryGap: false,
+      axisLine: { lineStyle: { color: "#2a3547" } }, axisTick: { show: false },
+      axisLabel: { color: "#7d8b9e", fontSize: 10 },
+    },
+    yAxis: view === "matrix" ? [
+      { type: "value", scale: true, axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { color: "#7d8b9e", fontSize: 10, formatter: "{value}%" },
+        splitLine: { lineStyle: { color: "#1f2735" } } },
+      { type: "value", scale: true, axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { color: "#4d9fff", fontSize: 10 },
+        splitLine: { show: false } },
+    ] : {
+      type: "value", scale: true, axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: { color: "#7d8b9e", fontSize: 10, formatter: "{value}" },
+      splitLine: { lineStyle: { color: "#1f2735" } },
+    },
+    dataZoom: [
+      { type: "inside", start: 40, end: 100 },
+      { type: "slider", height: 18, bottom: 12, borderColor: "#2a3547",
+        backgroundColor: "#10141c", fillerColor: "rgba(240,185,11,.08)",
+        textStyle: { color: "#7d8b9e", fontSize: 9 }, handleStyle: { color: "#f0b90b" } },
+    ],
+    series,
+  }, true);
+}
+
+/* 左侧菜单切换 */
+const VIEW_SUBS = {
+  matrix: "利差(左轴) vs PE(右轴)。两者同时极端才构成强信号，背离即弱信号",
+  spread: "股债利差 = E/P − 10Y国债收益率，估值判定以全历史分位与信号矩阵为准",
+  erp: "实际ERP = E/P − (10Y − CPI同比) · 剥离通胀后的风险补偿",
+  cape: "价格 ÷ 通胀调整后10年平均盈利 · 关注长窗口分位而非绝对值",
+};
+document.querySelectorAll("#menu .m-item").forEach(el => {
+  el.addEventListener("click", () => {
+    document.querySelectorAll("#menu .m-item").forEach(x => x.classList.remove("on"));
+    el.classList.add("on");
+    view = el.dataset.view;
+    $("chartTitle").textContent = el.childNodes[0].textContent.trim();
+    $("chartSub").textContent = VIEW_SUBS[view];
+    render();
+  });
+});
+
+/* 指数页签切换 */
+$("indexTabs").addEventListener("click", (e) => {
+  const t = e.target.closest(".tab");
+  if (!t) return;
+  idx = t.dataset.code;
+  render();
+});
+
+/* 数据加载 */
+function load() {
+  fetch("/api/bottom/erp").then(r => r.json()).then(d => {
+    if (d.error || !d.indexes || !Object.keys(d.indexes).length) {
+      $("chartSub").textContent = "数据加载失败：" + (d.error || "后台首次抓取中，请稍后刷新（约需 1-2 分钟）");
+      return;
+    }
+    DATA = d; render();
+  }).catch(() => { $("chartSub").textContent = "网络错误，请刷新重试"; });
+}
+load();
+setInterval(load, 600000);
+window.addEventListener("resize", () => chart && chart.resize());
+</script>
+</body>
+</html>

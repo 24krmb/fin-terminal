@@ -8,12 +8,14 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import poller, sources, store
 
 app = FastAPI(title="FinTerminal", docs_url=None, redoc_url=None)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -80,6 +82,12 @@ def sectors_page():
 def valuation_page():
     """申万行业估值页"""
     return FileResponse(STATIC / "valuation.html")
+
+
+@app.get("/bottom")
+def bottom_page():
+    """底部研究页"""
+    return FileResponse(STATIC / "bottom.html")
 
 
 # ------------------------------------------------------------- 行情/榜单/板块
@@ -305,7 +313,31 @@ def api_sw_valuation():
     return dict(_SW_STATE)
 
 
+# ------------------------------------------------------------- 底部研究（股债利差 / ERP）
+
+_ERP_STATE: dict = {"indexes": {}, "rf_last": {}, "updated": 0, "source": "", "error": "", "win": 250}
+
+
+def _erp_loop():
+    """后台 30 分钟刷新一次股债利差/风险溢价数据（收益率与 PE 日频，更新不频繁）。"""
+    while True:
+        try:
+            d = sources.erp_data()
+            d["error"] = ""
+            _ERP_STATE.clear()
+            _ERP_STATE.update(d)
+        except Exception as e:  # noqa: BLE001
+            _ERP_STATE["error"] = str(e)
+        time.sleep(1800)
+
+
+@app.get("/api/bottom/erp")
+def api_bottom_erp():
+    return dict(_ERP_STATE)
+
+
 @app.on_event("startup")
 def _startup():
     poller.start()
     threading.Thread(target=_sw_loop, daemon=True).start()
+    threading.Thread(target=_erp_loop, daemon=True).start()

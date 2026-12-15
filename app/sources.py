@@ -623,3 +623,256 @@ def sw_valuation():
             "chg_ok": ok,
             "source": "legulegu(PE/PB分位) + swsresearch(涨幅)",
             "last_date": next((r0.get("last_date") for r0 in rows if r0.get("last_date")), "")}
+
+
+# ------------------------------------------------------------- 底部研究：股债利差 / 风险溢价(ERP) / 席勒CAPE
+
+_ERP_INDEXES = [("000300", "沪深300"), ("000905", "中证500"), ("000016", "上证50"),
+                ("000852", "中证1000"), ("000001", "上证指数")]
+_CSINDEX_PERF = ("https://www.csindex.com.cn/csindex-home/perf/index-perf"
+                 "?indexCode={code}&startDate={sd}&endDate={ed}")
+_EM_TREASURY_URL = "https://datacenter.eastmoney.com/api/data/get"
+_EM_TREASURY_TOKEN = "894050c76af8597a853f5b408b759f5d"
+_ERP_Y10_COL = "EMM00166466"          # 中国国债收益率10年(%)
+_SHILLER_WIN = 2500                   # 席勒CAPE：10 年平均盈利（交易日）
+_ERP_START = "20050101"               # 全历史起点（csindex 可回溯至 2005）
+_ERP_POINTS = 2600                    # 发送给前端的图表点数（约 10 年）
+
+
+def _erp_yield10(start_date: str):
+    """东财-中美国债收益率 → {date: 10Y收益率(%)}}，从 start_date 起翻页取全。"""
+    out, page, pages = {}, 1, 1
+    while page <= pages and page <= 30:
+        params = {"type": "RPTA_WEB_TREASURYYIELD", "sty": "ALL", "st": "SOLAR_DATE",
+                  "sr": "-1", "token": _EM_TREASURY_TOKEN, "p": page, "ps": 500,
+                  "pageNo": page, "pageNum": page, "_": "1615791534490"}
+        d = _get(_EM_TREASURY_URL, params=params, timeout=20, retries=3).json()
+        res = d.get("result") or {}
+        pages = res.get("pages") or 1
+        rows = res.get("data") or []
+        stop = False
+        for row in rows:
+            date = str(row.get("SOLAR_DATE", ""))[:10]
+            if date < start_date:
+                stop = True
+                break
+            y = row.get(_ERP_Y10_COL)
+            if y is not None:
+                out[date] = float(y)
+        if stop or page >= pages:
+            break
+        page += 1
+    if not out:
+        raise SourceError("10Y国债收益率历史为空")
+    return out
+
+
+def _erp_cpi():
+    """东财 CPI 月度报表 → {month: {"yoy": 同比%, "mom": 环比%}}，升序。"""
+    out, page, pages = {}, 1, 1
+    while page <= pages and page <= 4:
+        params = {"reportName": "RPT_ECONOMY_CPI", "columns": "ALL",
+                  "sortColumns": "REPORT_DATE", "sortTypes": "1",
+                  "pageSize": 500, "pageNumber": page}
+        d = _get("https://datacenter-web.eastmoney.com/api/data/v1/get",
+                 params=params, timeout=20, retries=3).json()
+        res = d.get("result") or {}
+        pages = res.get("pages") or 1
+        for row in res.get("data") or []:
+            month = str(row.get("REPORT_DATE", ""))[:7]
+            yoy, mom = row.get("NATIONAL_SAME"), row.get("NATIONAL_SEQUENTIAL")
+            if yoy is not None:
+                out[month] = {"yoy": float(yoy), "mom": float(mom) if mom is not None else 0.0}
+        if page >= pages:
+            break
+        page += 1
+    if not out:
+        raise SourceError("CPI 数据为空")
+    return out
+
+
+def _erp_index_history(code: str, sd: str, ed: str):
+    """中证官网指数日行情(含 PE) → [{date, close, pe}] 日期升序。"""
+    d = _get(_CSINDEX_PERF.format(code=code, sd=sd, ed=ed), timeout=25, retries=3).json()
+    data = d.get("data") or []
+    rows = []
+    for x in data:
+        pe = x.get("peg")
+        if not pe:
+            continue
+        rows.append({"date": str(x["tradeDate"][:4] + "-" + x["tradeDate"][4:6] + "-" + x["tradeDate"][6:]),
+                     "close": float(x["close"]), "pe": float(pe)})
+    rows.sort(key=lambda r: r["date"])
+    return rows
+
+
+def _pctile(values, v):
+    """v 在 values 中的分位(%)。"""
+    if not values:
+        return None
+    return round(sum(1 for x in values if x <= v) / len(values) * 100, 1)
+
+
+def _classify(spread_pct, pe_pct):
+    """利差×PE 分位矩阵 → (判定, 信号质量)。利差高分位=股相对债便宜，PE低分位=股真便宜。"""
+    if spread_pct is None or pe_pct is None:
+        return "数据不足", ""
+    if spread_pct >= 70 and pe_pct <= 30:
+        return "偏低估·股占优", "强信号（估值与利差共振）"
+    if spread_pct >= 70:
+        return "偏低估·股占优", "弱信号（高利差主要由低利率驱动，非估值便宜）"
+    if spread_pct <= 30 and pe_pct >= 70:
+        return "偏高估·债占优", "强信号（估值与利差共振）"
+    if spread_pct <= 30:
+        return "偏高估·债占优", "弱信号（低利差主要由高利率驱动，非估值贵）"
+    return "中性区间", "股债性价比均衡"
+
+
+    return mid, upper, lower
+
+
+def _rolling_mean(values, win):
+    """O(n) 滑动均值，前 win-1 个为 None。"""
+    n = len(values)
+    out = [None] * n
+    s = 0.0
+    for i, v in enumerate(values):
+        s += v
+        if i >= win:
+            s -= values[i - win]
+        if i >= win - 1:
+            out[i] = s / win
+    return out
+
+
+def _quantile(sorted_vals, q):
+    if not sorted_vals:
+        return None
+    i = min(len(sorted_vals) - 1, max(0, int(q / 100 * len(sorted_vals))))
+    return sorted_vals[i]
+
+
+def erp_data():
+    """底部研究主数据：股债利差、实际ERP、席勒CAPE，全历史分位与利差×PE分位矩阵。"""
+    from datetime import date, timedelta
+    ed = time.strftime("%Y%m%d")
+    sd = _ERP_START
+    y10 = _erp_yield10(sd)
+    cpi = _erp_cpi()
+    # CPI 环比 → 累计物价水平（用于盈利的通胀调整），再生成日度 CPI 同比
+    months = sorted(cpi)
+    level, lv = [], 1.0
+    for m in months:
+        lv *= (1 + cpi[m]["mom"] / 100.0)
+        level.append(lv)
+    level_now = level[-1] if level else 1.0
+    cpi_map = {m: cpi[m]["yoy"] for m in months}
+
+    # CPI 月度数据只发布到上个月：向后补齐到当前月（同比沿用最近值、环比按 0 处理），
+    # 否则最近一个月的行情会因取不到 CPI 而被整段丢弃
+    _y, _m = time.strftime("%Y-%m").split("-")
+    cur_i = int(_y) * 12 + int(_m)
+    if months:
+        ly, lm = months[-1].split("-")
+        last_i = int(ly) * 12 + int(lm)
+        i = last_i + 1
+        while i <= cur_i:
+            mm = f"{(i - 1) // 12:04d}-{(i - 1) % 12 + 1:02d}"   # 月份序号转 YYYY-MM（避免 12 月进位错误）
+            cpi[mm] = {"yoy": cpi[months[-1]]["yoy"], "mom": 0.0}
+            cpi_map[mm] = cpi[mm]["yoy"]
+            lv *= 1.0
+            level.append(lv)
+            months.append(mm)
+            i += 1
+    level_now = level[-1] if level else 1.0
+
+    def month_of(ds):
+        return ds[:7]
+
+    def cpi_yoy_of(ds):
+        m = month_of(ds)
+        return cpi_map.get(m)
+
+    def cpi_level_of(ds):
+        """ds 当月对应的物价水平指数（以最新为基准 1.0 前视调整比率）。"""
+        m = month_of(ds)
+        if m not in cpi:
+            return None
+        return level[months.index(m)] / level_now
+
+    out = {}
+    rf_dates = sorted(y10)
+    rf_last = {"date": rf_dates[-1], "value": y10[rf_dates[-1]]} if rf_dates else {}
+    cpi_last = {"month": months[-1], "yoy": cpi[months[-1]]["yoy"]} if months else {}
+
+    for code, name in _ERP_INDEXES:
+        try:
+            hist = _erp_index_history(code, sd, ed)
+        except Exception:  # noqa: BLE001
+            continue
+        dates, closes, pes, eps, rfs, cpis, rrfs, spreads, erps = [], [], [], [], [], [], [], [], []
+        for row in hist:
+            y = y10.get(row["date"])
+            cy = cpi_yoy_of(row["date"])
+            if y is None or row["pe"] <= 0 or cy is None:
+                continue
+            ep = 100.0 / row["pe"]
+            spreads.append(ep - y)
+            erps.append(ep - (y - cy))            # 实际ERP：E/P − 实际利率
+            dates.append(row["date"]); closes.append(row["close"])
+            pes.append(row["pe"]); eps.append(ep); rfs.append(y)
+            cpis.append(cy); rrfs.append(y - cy)
+        n = len(spreads)
+        if n < _SHILLER_WIN + 50:
+            continue
+        # 席勒 CAPE：真实EPS = close/PE，按物价水平调整（折算到当日价格口径）后取 10 年滚动均值
+        eps_real = []
+        for i, ds in enumerate(dates):
+            cl = cpi_level_of(ds)
+            eps_real.append((closes[i] / pes[i]) / cl if cl else None)
+        ok_real = [(i, v) for i, v in enumerate(eps_real) if v]
+        if len(ok_real) < _SHILLER_WIN + 50:
+            continue
+        adj = [v for _, v in ok_real]
+        base_idx = [i for i, _ in ok_real]
+        roll = _rolling_mean(adj, _SHILLER_WIN)
+        cape = [None] * n
+        for k, i in enumerate(base_idx):
+            if roll[k]:
+                cape[i] = closes[i] / (cpi_level_of(dates[i]) * roll[k])
+        cape_vals = sorted(v for v in cape if v)
+
+        # 全历史分位
+        s_pct = _pctile(spreads, spreads[-1])
+        pe_pct = _pctile(pes, pes[-1])
+        cape_pct = _pctile(cape_vals, next(v for v in reversed(cape) if v))
+        regime, quality = _classify(s_pct, pe_pct)
+        r2 = lambda v: None if v is None else round(v, 2)  # noqa: E731
+        out[code] = {
+            "name": name, "shiller_win": _SHILLER_WIN,
+            "history": {"points": n, "from": dates[0]},
+            "dates": dates[-_ERP_POINTS:], "close": closes[-_ERP_POINTS:],
+            "pe": [r2(v) for v in pes[-_ERP_POINTS:]],
+            "ep": [r2(v) for v in eps[-_ERP_POINTS:]],
+            "rf": [r2(v) for v in rfs[-_ERP_POINTS:]],
+            "cpi": [r2(v) for v in cpis[-_ERP_POINTS:]],
+            "real_rf": [r2(v) for v in rrfs[-_ERP_POINTS:]],
+            "spread": [r2(v) for v in spreads[-_ERP_POINTS:]],
+            "real_erp": [r2(v) for v in erps[-_ERP_POINTS:]],
+            "cape": [r2(v) for v in cape[-_ERP_POINTS:]],
+            "cape_band": {"p20": _quantile(cape_vals, 20), "p50": _quantile(cape_vals, 50),
+                          "p80": _quantile(cape_vals, 80)},
+            "cur": {"date": dates[-1], "close": closes[-1], "pe": pes[-1], "ep": round(eps[-1], 2),
+                    "rf": round(rfs[-1], 3), "cpi": cpis[-1], "real_rf": round(rrfs[-1], 3),
+                    "spread": round(spreads[-1], 2), "real_erp": round(erps[-1], 2),
+                    "cape": round(next(v for v in reversed(cape) if v), 2),
+                    "spread_pct": s_pct, "pe_pct": pe_pct, "cape_pct": cape_pct,
+                    "regime": regime, "quality": quality},
+            "extreme": {"spread_min": min(spreads), "spread_max": max(spreads),
+                        "cape_min": min(cape_vals), "cape_max": max(cape_vals),
+                        "spread_mean": round(sum(spreads) / n, 2)},
+        }
+    if not out:
+        raise SourceError("无可用指数估值数据")
+    return {"indexes": out, "rf_last": rf_last, "cpi_last": cpi_last, "updated": time.time(),
+            "source": "csindex(PE,2005起) + eastmoney(10Y国债+CPI) · 席勒CAPE/实际ERP/分位矩阵"}
