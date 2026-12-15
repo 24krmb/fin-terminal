@@ -1348,3 +1348,112 @@ def econ_data():
                     v[f] = v[f][-_ECON_POINTS:]
     return {"series": out, "errors": errs, "updated": time.time(),
             "source": "eastmoney(PMI/USDCNH/10Y/M1M2/LPR/信贷/两融/PPI/北向/GDP/工业/社零/存准) + sina(AU0/AG0)"}
+
+
+# ------------------------------------------------------------- 套利策略页：八组产业链价差
+# 价差配比与口径参考信易科技套利策略文章（shinnytech.com）
+
+_ARB_DEFS = [
+    {"key": "hc_ss", "name": "热卷-不锈钢价差", "formula": "HC − SS", "unit": "元/吨",
+     "legs": [("HC0", 1.0), ("SS0", -1.0)], "digits": 0,
+     "note": "碳钢与不锈钢在部分工业用途上可替代，比价偏离后有回归倾向"},
+    {"key": "sa_fg", "name": "玻璃生产利润", "formula": "FG − 0.2×SA", "unit": "元/吨",
+     "legs": [("FG0", 1.0), ("SA0", -0.2)], "digits": 1,
+     "note": "1吨玻璃约消耗0.2吨纯碱，价差≈玻璃厂理论毛利（利润过高做空、过低做多）"},
+    {"key": "lh", "name": "养殖利润(生猪-饲料)", "formula": "LH − 3×C − 0.6×M", "unit": "元/吨",
+     "legs": [("LH0", 1.0), ("C0", -3.0), ("M0", -0.6)], "digits": 0,
+     "note": "1吨生猪约耗3吨玉米+0.6吨豆粕，价差≈养殖毛利代理，猪周期均值回归"},
+    {"key": "jm_j", "name": "炼焦利润", "formula": "J − 1.32×JM", "unit": "元/吨",
+     "legs": [("J0", 1.0), ("JM0", -1.32)], "digits": 1,
+     "note": "约1.32吨焦煤炼1吨焦炭，价差≈焦化厂加工利润"},
+    {"key": "mto", "name": "MTO 利润(烯烃-甲醇)", "formula": "L + PP − 3×MA", "unit": "元/吨",
+     "legs": [("L0", 1.0), ("PP0", 1.0), ("MA0", -3.0)], "digits": 1,
+     "note": "3吨甲醇产1吨烯烃（PE/PP各半），价差≈甲醇制烯烃利润"},
+    {"key": "cu_al", "name": "铜铝比价", "formula": "CU ÷ AL", "unit": "",
+     "legs": [("CU0", None), ("AL0", None)], "digits": 3, "ratio": True,
+     "note": "铜铝存在替代效应，比价围绕历史均衡区间波动"},
+    {"key": "rb_i", "name": "螺矿比", "formula": "RB ÷ I", "unit": "",
+     "legs": [("RB0", None), ("I0", None)], "digits": 3, "ratio": True,
+     "note": "铁矿石约占钢材成本一半，螺矿比走高=钢厂利润扩张、走低=原料挤压（替代口径不含焦炭）"},
+    {"key": "steel", "name": "钢厂利润(螺纹-矿焦)", "formula": "RB − 1.6×I − 0.5×J", "unit": "元/吨",
+     "legs": [("RB0", 1.0), ("I0", -1.6), ("J0", -0.5)], "digits": 1,
+     "note": "1吨螺纹约耗1.6吨铁矿石+0.5吨焦炭，价差≈盘面炼钢利润，过高做空利润、过低做多利润"},
+    {"key": "crush", "name": "压榨利润(粕油-大豆)", "formula": "0.785×M + 0.18×Y − A", "unit": "元/吨",
+     "legs": [("M0", 0.785), ("Y0", 0.18), ("A0", -1.0)], "digits": 1,
+     "note": "1吨大豆压榨得0.785吨豆粕+0.18吨豆油，价差≈油厂压榨毛利"},
+    {"key": "crack", "name": "裂解利润(燃料油系-原油)", "formula": "0.5×LU + 0.5×FU − 7.33×SC", "unit": "元/吨",
+     "legs": [("LU0", 0.5), ("FU0", 0.5), ("SC0", -7.33)], "digits": 1,
+     "note": "原油按7.33桶/吨折元/吨，价差≈国内炼化利润代理（非标准3:2:1）"},
+]
+
+
+def _sina_daily_close(sym: str):
+    """新浪连续合约日线收盘 → {date: close}。"""
+    url = f"{_SINA_FUT_K}getDailyKLine?symbol={sym}"
+    r = _get(url, headers={"Referer": "https://finance.sina.com.cn"}, retries=2, timeout=10)
+    m = re.search(r"(\[.*\])", r.content.decode("utf-8", "ignore"), re.S)
+    if not m:
+        raise SourceError(f"新浪{sym}K线为空")
+    rows = json.loads(m.group(1))
+    return {x["d"]: float(x["c"]) for x in rows if x.get("d") and x.get("c")}
+
+
+def _arb_z(vals, win: int = 30):
+    """最近 win 个样本的均值/标准差与当前 Z-score（参考策略文章口径）。"""
+    seg = vals[-win:]
+    m = sum(seg) / len(seg)
+    sd = (sum((x - m) ** 2 for x in seg) / len(seg)) ** 0.5
+    if sd < 1e-9:
+        return None, m, sd
+    return round((vals[-1] - m) / sd, 2), m, sd
+
+
+def arb_data():
+    """套利策略页：八组产业链价差（新浪连续合约日线收盘价计算），任一失败不影响其余。"""
+    need = sorted({s for d in _ARB_DEFS for s, _ in d["legs"]})
+    closes, errs = {}, {}
+    for s in need:
+        try:
+            closes[s] = _sina_daily_close(s)
+        except Exception as e:  # noqa: BLE001
+            errs[s] = str(e)[:60]
+    out = {}
+    for d in _ARB_DEFS:
+        try:
+            missing = [s for s, _ in d["legs"] if s not in closes]
+            if missing:
+                raise SourceError("腿缺失: " + ",".join(missing))
+            common = sorted(set.intersection(*[set(closes[s]) for s, _ in d["legs"]]))
+            if len(common) < 60:
+                raise SourceError("共同交易日不足")
+            vals = []
+            for dt in common:
+                if d.get("ratio"):
+                    v = closes[d["legs"][0][0]][dt] / closes[d["legs"][1][0]][dt]
+                else:
+                    v = sum(w * closes[s][dt] for s, w in d["legs"])
+                vals.append(round(v, d.get("digits", 1)))
+            z, m30, sd30 = _arb_z(vals)
+            out[d["key"]] = {
+                "name": d["name"], "formula": d["formula"], "unit": d["unit"],
+                "note": d["note"], "freq": "daily",
+                "dates": common, "v": vals,
+                "legs": [{"sym": s, "w": w,
+                          "series": [round(closes[s][t], 1) for t in common]} for s, w in d["legs"]],
+                "cur": vals[-1], "cur_date": common[-1],
+                "min": min(vals), "max": max(vals),
+                "z": z, "z_mean30": round(m30, 2), "z_std30": round(sd30, 2),
+            }
+        except Exception as e:  # noqa: BLE001
+            errs[d["key"]] = str(e)[:80]
+    if not out:
+        raise SourceError(f"套利价差全部失败: {errs}")
+    # 限点数
+    for v in out.values():
+        if len(v["dates"]) > _ECON_POINTS:
+            v["dates"] = v["dates"][-_ECON_POINTS:]
+            v["v"] = v["v"][-_ECON_POINTS:]
+            for leg in v["legs"]:
+                leg["series"] = leg["series"][-_ECON_POINTS:]
+    return {"series": out, "errors": errs, "updated": time.time(),
+            "source": "sina 连续合约日线收盘价 · 价差配比参考信易科技套利策略文章"}

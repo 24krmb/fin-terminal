@@ -88,6 +88,12 @@ def econ_page():
     return FileResponse(STATIC / "econ.html")
 
 
+@app.get("/arb")
+def arb_page():
+    """套利策略页"""
+    return FileResponse(STATIC / "arb.html")
+
+
 #  行情/榜单/板块
 
 @app.get("/api/market")
@@ -348,9 +354,33 @@ def _econ_loop():
 def api_econ():
     return dict(_ECON_STATE)
 
+
+#  套利策略页（八组产业链价差）
+
+_ARB_STATE: dict = {"series": {}, "errors": {}, "updated": 0, "source": "", "error": ""}
+
+
+def _arb_loop():
+    """后台 30 分钟刷新一次套利价差（日线数据，更新不频繁）。"""
+    while True:
+        try:
+            d = sources.arb_data()
+            d["error"] = ""
+            _ARB_STATE.clear()
+            _ARB_STATE.update(d)
+        except Exception as e:  # noqa: BLE001
+            _ARB_STATE["error"] = str(e)
+        time.sleep(1800)
+
+
+@app.get("/api/arb")
+def api_arb():
+    return dict(_ARB_STATE)
+
 @app.on_event("startup")
 def _startup():
     poller.start()
     threading.Thread(target=_sw_loop, daemon=True).start()
     threading.Thread(target=_erp_loop, daemon=True).start()
     threading.Thread(target=_econ_loop, daemon=True).start()
+    threading.Thread(target=_arb_loop, daemon=True).start()

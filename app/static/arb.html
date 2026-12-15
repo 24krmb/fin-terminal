@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>套利策略 · 金融终端</title>
+<link rel="stylesheet" href="/static/common.css">
+<script src="/static/lib/echarts.min.js"></script>
+<style>
+/* ---------- 页面专属：套利策略 ---------- */
+#layout { display: flex; gap: 6px; padding: 6px; height: calc(100vh - 47px); }
+
+/* 左侧策略菜单 */
+#menu { width: 230px; flex: none; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow-y: auto; }
+#menu .m-hd { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--txt-bright); font-weight: 700; letter-spacing: 1px; font-size: 12.5px; flex: none; }
+#menu .m-hd i { font-style: normal; color: var(--gold); margin-right: 6px; }
+#menu .m-item { padding: 10px 14px; color: var(--txt-dim); cursor: pointer; border-left: 2px solid transparent; font-size: 12px; transition: all .15s; flex: none; }
+#menu .m-item:hover { color: var(--txt-bright); background: var(--bg3); }
+#menu .m-item.on { color: var(--gold); border-left-color: var(--gold); background: rgba(240,185,11,.05); }
+#menu .m-item .f { display: block; color: var(--gold); font-size: 10.5px; margin-top: 3px; font-family: var(--mono); }
+#menu .m-item .d { display: block; color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
+
+/* 右侧主区 */
+#content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: none; }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.card .k { color: var(--txt-dim); font-size: 10.5px; }
+.card .v { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+.card .s { color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
+.pctbar { height: 4px; border-radius: 2px; background: var(--bg3); margin-top: 6px; position: relative; overflow: hidden; }
+.pctbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; }
+
+#chartPanel { flex: 1; min-height: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+#chartPanel .panel-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
+#chartPanel .panel-t { color: var(--txt-bright); font-size: 12.5px; font-weight: 700; letter-spacing: 1px; }
+#chartPanel .panel-t i { font-style: normal; color: var(--gold); margin-right: 6px; }
+#chartPanel .panel-sub { color: var(--txt-dim); font-size: 10.5px; }
+#chart { flex: 1; min-height: 0; }
+
+#extremes { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.xcard { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 11px; color: var(--txt-dim); }
+.xcard b { color: var(--txt-bright); font-family: var(--mono); font-weight: 700; font-size: 13px; margin-left: 6px; }
+.xcard .d { color: var(--txt-dim); font-size: 10px; margin-left: 6px; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<header id="hd">
+  <div class="brand">
+    <svg class="logo" width="26" height="26" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t"><b>金融终端</b><span>FIN·TERMINAL</span></div>
+  </div>
+  <span class="page-tag">套利策略</span>
+  <nav class="top-status">
+    <a href="/" class="badge">金融终端</a>
+    <a href="/futures" class="badge">期货专题</a>
+    <a href="/review" class="badge">复盘日报</a>
+    <a href="/sectors" class="badge">板块行业</a>
+    <a href="/valuation" class="badge">行业估值</a>
+    <a href="/bottom" class="badge">底部研究</a>
+    <a href="/econ" class="badge">经济数据</a>
+    <a href="/arb" class="badge on">套利策略</a>
+    <span class="clock" id="clock">--:--:--</span>
+  </nav>
+</header>
+
+<div id="layout">
+  <!-- 左侧策略菜单 -->
+  <aside id="menu">
+    <div class="m-hd"><i>◆</i>套利价差菜单</div>
+    <div class="m-item on" data-view="hc_ss">热卷-不锈钢
+      <span class="f">HC − SS</span>
+      <span class="d">碳钢/不锈钢部分替代，比价偏离后回归</span>
+    </div>
+    <div class="m-item" data-view="sa_fg">玻璃生产利润
+      <span class="f">FG − 0.2×SA</span>
+      <span class="d">1吨玻璃耗0.2吨纯碱，价差≈玻璃厂毛利</span>
+    </div>
+    <div class="m-item" data-view="lh">养殖利润
+      <span class="f">LH − 3×C − 0.6×M</span>
+      <span class="d">生猪减饲料成本，养殖毛利代理</span>
+    </div>
+    <div class="m-item" data-view="jm_j">炼焦利润
+      <span class="f">J − 1.32×JM</span>
+      <span class="d">1.32吨焦煤炼1吨焦炭，焦化厂加工利润</span>
+    </div>
+    <div class="m-item" data-view="mto">MTO 利润
+      <span class="f">L + PP − 3×MA</span>
+      <span class="d">3吨甲醇产1吨烯烃，甲醇制烯烃利润</span>
+    </div>
+    <div class="m-item" data-view="cu_al">铜铝比价
+      <span class="f">CU ÷ AL</span>
+      <span class="d">铜铝替代效应，比价围绕均衡区间波动</span>
+    </div>
+    <div class="m-item" data-view="rb_i">螺矿比
+      <span class="f">RB ÷ I</span>
+      <span class="d">矿占钢材成本约一半，比值=钢厂利润方向</span>
+    </div>
+    <div class="m-item" data-view="steel">钢厂利润
+      <span class="f">RB − 1.6×I − 0.5×J</span>
+      <span class="d">螺纹减铁矿焦成本，盘面炼钢利润</span>
+    </div>
+    <div class="m-item" data-view="crush">压榨利润
+      <span class="f">0.785×M + 0.18×Y − A</span>
+      <span class="d">大豆压榨产出比，油厂压榨毛利</span>
+    </div>
+    <div class="m-item" data-view="crack">裂解利润
+      <span class="f">0.5×LU + 0.5×FU − 7.33×SC</span>
+      <span class="d">原油折吨后减燃料油系，炼化利润代理</span>
+    </div>
+  </aside>
+
+  <!-- 右侧内容 -->
+  <section id="content">
+    <div id="cards">
+      <div class="card"><div class="k" id="c1k">—</div><div class="v num" id="c1v">—</div><div class="pctbar"><i id="c1bar"></i></div><div class="s" id="c1s"></div></div>
+      <div class="card"><div class="k" id="c2k">—</div><div class="v num" id="c2v">—</div><div class="s" id="c2s"></div></div>
+      <div class="card"><div class="k" id="c3k">—</div><div class="v num" id="c3v">—</div><div class="s" id="c3s"></div></div>
+      <div class="card"><div class="k" id="c4k">—</div><div class="v num" id="c4v">—</div><div class="pctbar"><i id="c4bar"></i></div><div class="s" id="c4s"></div></div>
+    </div>
+
+    <div id="chartPanel">
+      <div class="panel-hd">
+        <span class="panel-t"><i>◆</i><span id="chartTitle">价差走势</span></span>
+        <span class="panel-sub" id="chartSub"></span>
+      </div>
+      <div id="chart"></div>
+    </div>
+
+    <div id="extremes">
+      <div class="xcard" id="x1">—</div>
+      <div class="xcard" id="x2">—</div>
+      <div class="xcard" id="x3">—</div>
+      <div class="xcard" id="x4">—</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let DATA = null, chart = null, view = new URLSearchParams(location.search).get("v") || "hc_ss";
+
+/* 时钟（与首页一致） */
+setInterval(() => {
+  const d = new Date();
+  $("clock").textContent = [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map((x) => String(x).padStart(2, "0")).join(":");
+}, 1000);
+
+fetch("/api/arb").then(r => r.json()).then(d => {
+  DATA = d;
+  renderMenu();
+  render();
+  setInterval(render, 30000);
+});
+
+function renderMenu() {
+  const s = DATA.series || {};
+  document.querySelectorAll("#menu .m-item").forEach(el => {
+    const k = el.dataset.view;
+    el.style.display = s[k] ? "" : "none";
+    el.onclick = () => { view = k; renderMenu(); render(); };
+    el.classList.toggle("on", k === view);
+  });
+  if (!s[view]) view = Object.keys(s)[0] || "";
+}
+
+const PCT = (v, arr) => arr.length ? (arr.filter(x => x <= v).length / arr.length * 100) : null;
+const pctColor = (p) => p >= 70 ? "#f36" : p <= 30 ? "#0c9" : "#f0b90b";
+const zColor = (z) => z == null ? "#8b97a8" : Math.abs(z) >= 2 ? "#f36" : Math.abs(z) >= 1 ? "#f0b90b" : "#0c9";
+const fmtDate = (d) => d || "—";
+
+function render() {
+  if (!DATA || !DATA.series || !DATA.series[view]) return;
+  const h = DATA.series[view];
+  const n = h.dates.length, cur = h.cur;
+  const pct = PCT(cur, h.v);
+
+  /* 摘要卡 */
+  $("c1k").textContent = h.name + "（最新）";
+  $("c1v").textContent = fmt(cur) + (h.unit ? " " + h.unit : "");
+  $("c1v").style.color = "#f0b90b";
+  $("c1s").textContent = "价差定义：" + h.formula;
+  $("c1bar").style.width = (pct || 0) + "%";
+  $("c1bar").style.background = pctColor(pct);
+
+  const z = h.z;
+  $("c2k").textContent = "Z-score（30 日窗口）";
+  $("c2v").textContent = z == null ? "—" : (z > 0 ? "+" : "") + fmt(z);
+  $("c2v").style.color = zColor(z);
+  $("c2s").textContent = z == null ? "" :
+    Math.abs(z) >= 2 ? "|z| ≥ 2 · 显著偏离，统计套利关注区" :
+    Math.abs(z) >= 1 ? "偏离温和，接近关注区" : "价差接近 30 日均值，无显著偏离";
+
+  $("c3k").textContent = "历史区间（全样本）";
+  $("c3v").innerHTML = `${fmt(h.min)} ~ ${fmt(h.max)}`;
+  $("c3v").style.color = "";
+  $("c3s").textContent = "样本 " + n + " 个交易日 · 均值口径随合约结构漂移";
+
+  $("c4k").textContent = "历史分位（当前在区间内的位置）";
+  $("c4v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+  $("c4v").style.color = "";
+  $("c4bar").style.width = (pct || 0) + "%";
+  $("c4bar").style.background = pctColor(pct);
+  $("c4s").textContent = h.note || "";
+
+  /* 极值条 */
+  const loIdx = h.v.indexOf(h.min), hiIdx = h.v.indexOf(h.max);
+  const avg = h.v.reduce((a, b) => a + b, 0) / n;
+  $("x1").innerHTML = "历史最低<b>" + fmt(h.min) + "</b><span class='d'>" + fmtDate(h.dates[loIdx]) + "</span>";
+  $("x2").innerHTML = "历史最高<b>" + fmt(h.max) + "</b><span class='d'>" + fmtDate(h.dates[hiIdx]) + "</span>";
+  $("x3").innerHTML = "全样本均值<b>" + fmt(+avg.toFixed(2)) + "</b>";
+  $("x4").innerHTML = "偏离均值<b>" + (cur - avg >= 0 ? "+" : "") + (+(cur - avg).toFixed(2)) + "</b>";
+
+  renderChart(h);
+}
+
+function fmt(x) {
+  if (x == null) return "—";
+  return (x % 1 === 0 && Math.abs(x) >= 100) ? x.toLocaleString("en-US") : (+x).toFixed(Math.abs(x) < 10 ? 2 : 1);
+}
+
+function renderChart(h) {
+  if (!chart) chart = echarts.init($("chart"));
+  const series = [];
+  const legColors = ["#4d9fff", "#f36", "#8b97a8"];
+  let sub = "金色线 = 价差 · 右轴 = 各腿连续合约收盘价";
+  if (h.unit === "元/吨") {
+    series.push({
+      name: "价差", type: "line", data: h.v, showSymbol: false, z: 5,
+      lineStyle: { color: "#f0b90b", width: 1.8 }, itemStyle: { color: "#f0b90b" },
+      areaStyle: { color: "rgba(240,185,11,.10)" },
+      markLine: { silent: true, symbol: "none",
+        lineStyle: { color: "#8b97a8", type: "dashed", width: 1 },
+        label: { color: "#8b97a8", fontSize: 10, formatter: "0 轴", position: "insideEndTop" },
+        data: [{ yAxis: 0 }] },
+    });
+  } else {
+    sub = "金色线 = " + h.name + " · 右轴 = " + h.legs.map(l => l.sym.replace("0", "")).join("/") + " 收盘价";
+    series.push({
+      name: "比价", type: "line", data: h.v, showSymbol: false, z: 5,
+      lineStyle: { color: "#f0b90b", width: 1.8 }, itemStyle: { color: "#f0b90b" },
+      areaStyle: { color: "rgba(240,185,11,.10)" },
+    });
+  }
+  h.legs.forEach((leg, i) => {
+    const nm = leg.sym.replace("0", "") + (leg.w != null && leg.w < 0 ? "(腿)" : "(腿)");
+    series.push({
+      name: nm, type: "line", data: leg.series, showSymbol: false, z: 3, yAxisIndex: 1,
+      lineStyle: { color: legColors[i % legColors.length], width: 1, opacity: .6 },
+      itemStyle: { color: legColors[i % legColors.length] },
+    });
+  });
+  chart.setOption({
+    tooltip: { trigger: "axis", axisPointer: { type: "cross", label: { backgroundColor: "#161c26" } } },
+    legend: { top: 6, textStyle: { color: "#7d8b9e", fontSize: 11 }, itemWidth: 14 },
+    grid: { left: 56, right: 56, top: 40, bottom: 64 },
+    xAxis: { type: "category", data: h.dates, boundaryGap: false, axisLine: { lineStyle: { color: "#2a3547" } },
+             axisLabel: { color: "#7d8b9e", fontSize: 10 } },
+    yAxis: [
+      { type: "value", scale: true, axisLine: { show: false }, axisLabel: { color: "#7d8b9e", fontSize: 10 },
+        splitLine: { lineStyle: { color: "#1f2735" } } },
+      { type: "value", scale: true, axisLine: { show: false }, axisLabel: { color: "#7d8b9e", fontSize: 10 },
+        splitLine: { show: false } },
+    ],
+    dataZoom: [{ type: "inside", start: 55, end: 100 }, { type: "slider", height: 18, bottom: 10 }],
+    series,
+  }, true);
+}
+
+window.addEventListener("resize", () => chart && chart.resize());
+</script>
+</body>
+</html>
