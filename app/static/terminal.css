@@ -62,7 +62,10 @@ body {
 .badge {
   padding: 3px 10px; border-radius: 4px; font-size: 11px;
   background: var(--bg3); border: 1px solid var(--line);
+  color: var(--txt); text-decoration: none; cursor: pointer;
 }
+.badge:hover { color: var(--txt-bright); border-color: var(--line2); }
+.badge.on { color: var(--gold); border-color: #5a4408; background: rgba(240,185,11,.06); }
 .badge.live { color: #4ade80; border-color: #1d4433; }
 .badge.warn { color: var(--gold); border-color: #5a4408; }
 .badge.dim { color: var(--txt-dim); }
