@@ -92,10 +92,8 @@ fin-terminal/
 
 ## 常用自定义
 
-- **改默认自选**：编辑 `app/store.py` 里的 `DEFAULT_WATCHLIST`，或删除
-  `data/watchlist.json` 后重启；界面里也可以直接增删。
-- **预警冷却**：同一规则 5 分钟内不重复触发，改 `app/poller.py` 的
-  `_ALERT_COOLDOWN`。
+- **改默认自选**：编辑 `app/store.py` 里的 `DEFAULT_WATCHLIST`，或删除`data/watchlist.json` 后重启；界面里也可以直接增删。
+- **预警冷却**：同一规则 5 分钟内不重复触发，改 `app/poller.py` 的`_ALERT_COOLDOWN`。
 - **刷新频率**：改 `app/poller.py` `_loop` 里的间隔（默认盘中 4-5 秒）。
 - **界面配色**：`app/static/terminal.css` 顶部 `:root` 变量（红涨绿跌、金色强调）。
 

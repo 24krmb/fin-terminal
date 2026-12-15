@@ -197,16 +197,27 @@ def refresh_sectors():
 
 
 def refresh_breadth():
+    src_key = "em-breadth"
     try:
-        b = sources.em_breadth()
+        b = sources.em_breadth()               # 东财（含平盘家数）
+        b["source"] = "eastmoney"
+    except Exception:
+        try:
+            b = sources.legulegu_breadth()     # 乐咕兜底（无平盘，含涨停/跌停）
+            src_key = "lgl-breadth"
+        except Exception as e2:
+            _mark(src_key, False, e2)
+            with _lock:
+                if STATE["breadth"] and time.time() - STATE["breadth"].get("ts", 0) > 600:
+                    STATE["breadth"] = None
+            return
+        _mark(src_key, True)
         with _lock:
-            STATE["breadth"] = b
-        _mark("em-breadth", True)
-    except Exception as e:  # noqa: BLE001
-        _mark("em-breadth", False, e)
-        with _lock:
-            if STATE["breadth"] and time.time() - STATE["breadth"].get("ts", 0) > 600:
-                STATE["breadth"] = None
+            STATE["breadth"] = {**b, "ts": time.time()}
+        return
+    _mark(src_key, True)
+    with _lock:
+        STATE["breadth"] = {**b, "ts": time.time()}
 
 
 def refresh_news():

@@ -28,6 +28,7 @@ def _session():
     if not hasattr(_session_local, "s"):
         s = requests.Session()
         s.headers.update(_COMMON_HEADERS)
+        s.trust_env = False      # 行情源均为国内接口：忽略系统/环境代理，避免 VPN 干扰
         _session_local.s = s
     return _session_local.s
 class SourceError(Exception):
@@ -217,6 +218,18 @@ def em_breadth():
         down += int(d.get("f105") or 0)
         flat += int(d.get("f106") or 0)
     return {"up": up, "down": down, "flat": flat}
+
+
+def legulegu_breadth():
+    """乐咕乐股涨跌家数(东财被限流时的兜底)。解析市场活跃度页 meta 数据。"""
+    r = _get("https://legulegu.com/stockdata/market-activity",
+             headers={"Referer": "https://legulegu.com/"}, retries=2, timeout=10)
+    m = re.search(r"(\d+)家涨停[，,](\d+)家跌停[，,](\d+)家上涨[，,](\d+)家下跌", r.text)
+    if not m:
+        raise SourceError("乐咕涨跌家数解析失败")
+    return {"up": int(m.group(3)), "down": int(m.group(4)), "flat": None,
+            "limit_up": int(m.group(1)), "limit_down": int(m.group(2)),
+            "source": "legulegu"}
 
 
 #  期货
@@ -876,3 +889,462 @@ def erp_data():
         raise SourceError("无可用指数估值数据")
     return {"indexes": out, "rf_last": rf_last, "cpi_last": cpi_last, "updated": time.time(),
             "source": "csindex(PE,2005起) + eastmoney(10Y国债+CPI) · 席勒CAPE/实际ERP/分位矩阵"}
+
+
+# ------------------------------------------------------------- 经济数据页：PMI / 10Y / 汇率 / 金银比
+
+_EM_DC_URL = "https://datacenter-web.eastmoney.com/api/data/v1/get"
+_EM_FX_KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+_SINA_FUT_SYM_AU = "AU0"              # 沪金连续
+_SINA_FUT_SYM_AG = "AG0"              # 沪银连续
+_ECON_POINTS = 3200                   # 发送给前端的图表点数
+
+
+def _econ_pmi(years: int = 15):
+    """东财宏观-制造业PMI月度 → [{date:'YYYY-MM', v: 制造业PMI, nv: 非制造业PMI}] 升序。"""
+    params = {"reportName": "RPT_ECONOMY_PMI", "columns": "ALL", "pageSize": years * 14,
+              "pageNumber": 1, "sortColumns": "REPORT_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=15, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    out = []
+    for x in rows:
+        make = x.get("MAKE_INDEX")
+        if make is None:
+            continue
+        rd = str(x.get("REPORT_DATE", ""))[:10]      # 报告期对应月份（如 2026-11-01 → 2026-11）
+        out.append({"date": rd[:7], "v": round(float(make), 1),
+                    "nv": round(float(x["NMAKE_INDEX"]), 1) if x.get("NMAKE_INDEX") is not None else None})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_fx(years: int = 10):
+    """东财汇率K线 美元兑离岸人民币(USDCNH) → [{date, v}] 升序。"""
+    r = _get(_EM_FX_KLINE, params={"secid": "133.USDCNH", "fields1": "f1,f2,f3",
+                                   "fields2": "f51,f53", "klt": "101", "fqt": "0",
+                                   "beg": "20100101", "end": "20500101", "lmt": "100000"},
+             timeout=15, retries=3, headers={"Referer": "https://quote.eastmoney.com/"})
+    klines = ((r.json().get("data") or {}).get("klines")) or []
+    out = []
+    for line in klines:
+        f = line.split(",")
+        if len(f) < 2:
+            continue
+        try:
+            out.append({"date": f[0], "v": round(float(f[1]), 4)})
+        except ValueError:
+            continue
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_gold_silver_ratio():
+    """新浪沪金连续/沪银连续 → [{date, v:金银比, au, ag}] 升序（共同交易日）。"""
+    def _close_map(sym):
+        url = f"{_SINA_FUT_K}getDailyKLine?symbol={sym}"
+        r = _get(url, headers={"Referer": "https://finance.sina.com.cn"}, retries=2, timeout=10)
+        m = re.search(r"(\[.*\])", r.content.decode("utf-8", "ignore"), re.S)
+        if not m:
+            raise SourceError(f"新浪{sym}K线为空")
+        rows = json.loads(m.group(1))
+        return {x["d"]: float(x["c"]) for x in rows if x.get("d") and x.get("c")}
+
+    au, ag = _close_map(_SINA_FUT_SYM_AU), _close_map(_SINA_FUT_SYM_AG)
+    common = sorted(set(au) & set(ag))
+    if len(common) < 100:
+        raise SourceError("金银比共同交易日不足")
+    # 沪金报价为 元/克，沪银为 元/千克：统一为 元/千克 后相除
+    return [{"date": d, "v": round(au[d] * 1000 / ag[d], 1), "au": au[d], "ag": ag[d]} for d in common]
+
+
+def _econ_money(years: int = 15):
+    """东财货币供应月度 → [{date:'YYYY-MM', m1, m2, m0}] 同比%，升序。"""
+    params = {"reportName": "RPT_ECONOMY_CURRENCY_SUPPLY", "columns": "ALL",
+              "pageSize": years * 14, "pageNumber": 1,
+              "sortColumns": "REPORT_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=15, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    out = []
+    for x in rows:
+        m2, m1 = x.get("BASIC_CURRENCY_SAME"), x.get("CURRENCY_SAME")
+        if m2 is None or m1 is None:
+            continue
+        out.append({"date": str(x.get("REPORT_DATE", ""))[:7],
+                    "m2": round(float(m2), 1), "m1": round(float(m1), 1),
+                    "m0": round(float(x["FREE_CASH_SAME"]), 1) if x.get("FREE_CASH_SAME") is not None else None})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_lpr(years: int = 10):
+    """东财利率报表 → [{date, y1, y5}] LPR 1年/5年报价 %，升序。"""
+    params = {"reportName": "RPTA_WEB_RATE", "columns": "ALL",
+              "pageSize": years * 15, "pageNumber": 1,
+              "sortColumns": "TRADE_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=15, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    out = []
+    for x in rows:
+        y1, y5 = x.get("LPR1Y"), x.get("LPR5Y")
+        if y1 is None or y5 is None:
+            continue
+        out.append({"date": str(x.get("TRADE_DATE", ""))[:10],
+                    "y1": round(float(y1), 2), "y5": round(float(y5), 2)})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_loan(years: int = 15):
+    """东财新增人民币贷款月度 → [{date:'YYYY-MM', v(亿元), yoy%}] 升序。"""
+    params = {"reportName": "RPT_ECONOMY_RMB_LOAN", "columns": "ALL",
+              "pageSize": years * 14, "pageNumber": 1,
+              "sortColumns": "REPORT_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=15, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    out = []
+    for x in rows:
+        v = x.get("RMB_LOAN")
+        if v is None:
+            continue
+        out.append({"date": str(x.get("REPORT_DATE", ""))[:7],
+                    "v": round(float(v), 0),
+                    "yoy": round(float(x["RMB_LOAN_SAME"]), 1) if x.get("RMB_LOAN_SAME") is not None else None})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_margin(days: int = 800):
+    """东财两融历史 → [{date, rzye(亿元), sh(上证指数)}] 升序（约 3 年）。"""
+    params = {"reportName": "RPTA_RZRQ_LSHJ", "columns": "DIM_DATE,RZYE,NEW",
+              "pageSize": days, "pageNumber": 1,
+              "sortColumns": "DIM_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=20, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    out = []
+    for x in rows:
+        y = x.get("RZYE")
+        if y is None:
+            continue
+        d = str(x.get("DIM_DATE", ""))[:10]
+        out.append({"date": d, "rzye": round(float(y) / 1e8, 0),
+                    "sh": round(float(x["NEW"]), 2) if x.get("NEW") is not None else None})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_ppi(years: int = 15):
+    """东财 PPI 月度同比 + 复用 CPI → [{date:'YYYY-MM', ppi, cpi}] 升序。"""
+    params = {"reportName": "RPT_ECONOMY_PPI", "columns": "ALL",
+              "pageSize": years * 14, "pageNumber": 1,
+              "sortColumns": "REPORT_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=15, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    cpi = _erp_cpi()
+    out = []
+    for x in rows:
+        ppi = x.get("BASE_SAME")
+        if ppi is None:
+            continue
+        m = str(x.get("REPORT_DATE", ""))[:7]
+        out.append({"date": m, "ppi": round(float(ppi), 1),
+                    "cpi": cpi.get(m, {}).get("yoy")})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_north(days: int = 800):
+    """东财北向资金(沪深股通)成交额 → [{date, v(亿元), sh(上证指数)}] 升序。
+    2024-08 起净买入停发，成交额作为外资活跃度代理。"""
+    merged = {}
+    for t in ("001", "005"):                      # 001=沪股通 005=深股通
+        params = {"reportName": "RPT_MUTUAL_DEAL_HISTORY",
+                  "columns": "TRADE_DATE,DEAL_AMT,INDEX_CLOSE_PRICE",
+                  "pageSize": days, "pageNumber": 1,
+                  "sortColumns": "TRADE_DATE", "sortTypes": "-1",
+                  "filter": f'(MUTUAL_TYPE="{t}")'}
+        r = _get(_EM_DC_URL, params=params, timeout=20, retries=3,
+                 headers={"Referer": "https://data.eastmoney.com/"})
+        for x in ((r.json().get("result") or {}).get("data")) or []:
+            d = str(x.get("TRADE_DATE", ""))[:10]
+            if not d:
+                continue
+            slot = merged.setdefault(d, {"deal": 0.0, "sh": None})
+            deal = x.get("DEAL_AMT")
+            if deal is not None:
+                slot["deal"] += float(deal) / 100.0      # 百万元 → 亿元
+            idx = x.get("INDEX_CLOSE_PRICE")
+            if idx is not None and slot["sh"] is None:
+                slot["sh"] = round(float(idx), 2)
+    out = [{"date": d, "v": round(slot["deal"], 0), "sh": slot["sh"]}
+           for d, slot in sorted(merged.items())]
+    if len(out) < 100:
+        raise SourceError("北向成交数据不足")
+    return out
+
+
+def _econ_gdp():
+    """东财 GDP 季度 → [{date:'YYYY-MM', v:GDP累计同比%}] 升序。"""
+    params = {"reportName": "RPT_ECONOMY_GDP", "columns": "ALL",
+              "pageSize": 120, "pageNumber": 1,
+              "sortColumns": "REPORT_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=15, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    out = []
+    for x in rows:
+        v = x.get("SUM_SAME")
+        if v is None:
+            continue
+        out.append({"date": str(x.get("REPORT_DATE", ""))[:7], "v": round(float(v), 1)})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_indus(years: int = 15):
+    """东财工业增加值月度 → [{date:'YYYY-MM', v:当月同比%, acc:累计同比%}] 升序。"""
+    params = {"reportName": "RPT_ECONOMY_INDUS_GROW", "columns": "ALL",
+              "pageSize": years * 14, "pageNumber": 1,
+              "sortColumns": "REPORT_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=15, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    out = []
+    for x in rows:
+        v = x.get("BASE_SAME")
+        if v is None:
+            continue
+        out.append({"date": str(x.get("REPORT_DATE", ""))[:7],
+                    "v": round(float(v), 1),
+                    "acc": round(float(x["BASE_ACCUMULATE"]), 1) if x.get("BASE_ACCUMULATE") is not None else None})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_retail(years: int = 15):
+    """东财社会消费品零售月度 → [{date:'YYYY-MM', v:同比%, amt:总额亿元}] 升序。"""
+    params = {"reportName": "RPT_ECONOMY_TOTAL_RETAIL", "columns": "ALL",
+              "pageSize": years * 14, "pageNumber": 1,
+              "sortColumns": "REPORT_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=15, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    out = []
+    for x in rows:
+        v = x.get("RETAIL_TOTAL_SAME")
+        if v is None:
+            continue
+        out.append({"date": str(x.get("REPORT_DATE", ""))[:7],
+                    "v": round(float(v), 1),
+                    "amt": round(float(x["RETAIL_TOTAL"]), 0) if x.get("RETAIL_TOTAL") is not None else None})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def _econ_rrr():
+    """东财存款准备金率调整历史 → [{date, v:大型机构存准率%, chg:变动pct}] 升序。"""
+    params = {"reportName": "RPT_ECONOMY_DEPOSIT_RESERVE", "columns": "ALL",
+              "pageSize": 100, "pageNumber": 1,
+              "sortColumns": "REPORT_DATE", "sortTypes": "-1"}
+    r = _get(_EM_DC_URL, params=params, timeout=15, retries=3,
+             headers={"Referer": "https://data.eastmoney.com/"})
+    rows = ((r.json().get("result") or {}).get("data")) or []
+    out = []
+    for x in rows:
+        v = x.get("INTEREST_RATE_BA")
+        if v is None:
+            continue
+        out.append({"date": str(x.get("REPORT_DATE", ""))[:10],
+                    "v": round(float(v), 2),
+                    "chg": round(float(x["CHANGE_RATE_B"]), 2) if x.get("CHANGE_RATE_B") is not None else None})
+    out.sort(key=lambda r: r["date"])
+    return out
+
+
+def econ_data():
+    """经济数据页：PMI / 10Y / 汇率 / 金银比 / M1M2 / LPR / 新增信贷 / 两融 / PPI / 北向 / GDP / 工业增加值 / 社零 / 存准率，任一失败不影响其余。"""
+    out, errs = {}, {}
+    # PMI（月度）
+    try:
+        rows = _econ_pmi()
+        vals = [r["v"] for r in rows]
+        out["pmi"] = {"name": "制造业PMI", "freq": "monthly", "unit": "",
+                      "dates": [r["date"] for r in rows], "v": vals,
+                      "nv": [r["nv"] for r in rows],
+                      "cur": vals[-1], "cur_date": rows[-1]["date"],
+                      "min": min(vals), "max": max(vals),
+                      "ref": 50}
+    except Exception as e:  # noqa: BLE001
+        errs["pmi"] = str(e)[:80]
+    # 10Y 国债收益率
+    try:
+        from datetime import date, timedelta
+        sd = (date.today() - timedelta(days=5200)).strftime("%Y%m%d")
+        y10 = _erp_yield10(sd)
+        dates = sorted(y10)
+        vals = [y10[d] for d in dates]
+        out["y10"] = {"name": "10Y国债收益率", "freq": "daily", "unit": "%",
+                      "dates": dates, "v": [round(v, 3) for v in vals],
+                      "cur": round(vals[-1], 3), "cur_date": dates[-1],
+                      "min": round(min(vals), 3), "max": round(max(vals), 3)}
+    except Exception as e:  # noqa: BLE001
+        errs["y10"] = str(e)[:80]
+    # 人民币汇率（USDCNH，升=贬值）
+    try:
+        rows = _econ_fx()
+        vals = [r["v"] for r in rows]
+        out["fx"] = {"name": "人民币对美元(离岸)", "freq": "daily", "unit": "",
+                     "dates": [r["date"] for r in rows], "v": vals,
+                     "cur": vals[-1], "cur_date": rows[-1]["date"],
+                     "min": min(vals), "max": max(vals),
+                     "note": "USDCNH 上涨=人民币贬值"}
+    except Exception as e:  # noqa: BLE001
+        errs["fx"] = str(e)[:80]
+    # 金银比
+    try:
+        rows = _econ_gold_silver_ratio()
+        vals = [r["v"] for r in rows]
+        out["gsr"] = {"name": "金银比(沪金/沪银)", "freq": "daily", "unit": "",
+                      "dates": [r["date"] for r in rows], "v": vals,
+                      "au": [r["au"] for r in rows], "ag": [r["ag"] for r in rows],
+                      "cur": vals[-1], "cur_date": rows[-1]["date"],
+                      "min": min(vals), "max": max(vals),
+                      "note": "比值高位≈白银相对便宜/避险占优"}
+    except Exception as e:  # noqa: BLE001
+        errs["gsr"] = str(e)[:80]
+    # M1-M2 剪刀差（资金活化）
+    try:
+        rows = _econ_money()
+        gaps = [round(r["m1"] - r["m2"], 1) for r in rows]
+        out["money"] = {"name": "M1-M2 剪刀差", "freq": "monthly", "unit": "%",
+                        "dates": [r["date"] for r in rows], "v": gaps,
+                        "m1": [r["m1"] for r in rows], "m2": [r["m2"] for r in rows],
+                        "cur": gaps[-1], "cur_date": rows[-1]["date"],
+                        "min": min(gaps), "max": max(gaps),
+                        "ref": 0,
+                        "note": "M1 增速接近或超过 M2 = 资金活化，历史上常领先股市转暖"}
+    except Exception as e:  # noqa: BLE001
+        errs["money"] = str(e)[:80]
+    # LPR 贷款市场报价利率
+    try:
+        rows = _econ_lpr()
+        vals = [r["y1"] for r in rows]
+        out["lpr"] = {"name": "LPR 报价利率", "freq": "monthly", "unit": "%",
+                      "dates": [r["date"] for r in rows], "v": vals,
+                      "y5": [r["y5"] for r in rows],
+                      "cur": vals[-1], "cur_date": rows[-1]["date"],
+                      "min": min(vals), "max": max(vals),
+                      "note": "LPR 下行 = 降息周期，利好股市估值；每月 20 日更新"}
+    except Exception as e:  # noqa: BLE001
+        errs["lpr"] = str(e)[:80]
+    # 新增人民币贷款（信用脉冲）
+    try:
+        rows = _econ_loan()
+        vals = [r["v"] for r in rows]
+        out["loan"] = {"name": "新增人民币贷款", "freq": "monthly", "unit": "亿元",
+                       "dates": [r["date"] for r in rows], "v": vals,
+                       "yoy": [r["yoy"] for r in rows],
+                       "cur": vals[-1], "cur_date": rows[-1]["date"],
+                       "min": min(vals), "max": max(vals),
+                       "note": "信贷放量 = 信用扩张，与股市走强常同步"}
+    except Exception as e:  # noqa: BLE001
+        errs["loan"] = str(e)[:80]
+    # 融资余额（两融杠杆资金）
+    try:
+        rows = _econ_margin()
+        vals = [r["rzye"] for r in rows]
+        out["margin"] = {"name": "融资余额", "freq": "daily", "unit": "亿元",
+                         "dates": [r["date"] for r in rows], "v": vals,
+                         "sh": [r["sh"] for r in rows],
+                         "cur": vals[-1], "cur_date": rows[-1]["date"],
+                         "min": min(vals), "max": max(vals),
+                         "note": "杠杆资金规模，与大盘同步性极强（约 3 年数据）"}
+    except Exception as e:  # noqa: BLE001
+        errs["margin"] = str(e)[:80]
+    # PPI 同比（含 CPI 对照）
+    try:
+        rows = _econ_ppi()
+        vals = [r["ppi"] for r in rows]
+        out["ppi"] = {"name": "PPI 同比", "freq": "monthly", "unit": "%",
+                      "dates": [r["date"] for r in rows], "v": vals,
+                      "cpi": [r["cpi"] for r in rows],
+                      "cur": vals[-1], "cur_date": rows[-1]["date"],
+                      "min": min(vals), "max": max(vals),
+                      "ref": 0,
+                      "note": "PPI 回升 = 工业景气修复；PPI-CPI 剪刀差走阔利于中上游利润"}
+    except Exception as e:  # noqa: BLE001
+        errs["ppi"] = str(e)[:80]
+    # 北向资金成交额（外资活跃度）
+    try:
+        rows = _econ_north()
+        vals = [r["v"] for r in rows]
+        out["north"] = {"name": "北向资金成交额", "freq": "daily", "unit": "亿元",
+                        "dates": [r["date"] for r in rows], "v": vals,
+                        "sh": [r["sh"] for r in rows],
+                        "cur": vals[-1], "cur_date": rows[-1]["date"],
+                        "min": min(vals), "max": max(vals),
+                        "note": "沪深股通合计成交；2024-08 起净买入停发，成交额为外资活跃度代理"}
+    except Exception as e:  # noqa: BLE001
+        errs["north"] = str(e)[:80]
+    # GDP 季度同比
+    try:
+        rows = _econ_gdp()
+        vals = [r["v"] for r in rows]
+        out["gdp"] = {"name": "GDP 同比(季度)", "freq": "quarterly", "unit": "%",
+                      "dates": [r["date"] for r in rows], "v": vals,
+                      "cur": vals[-1], "cur_date": rows[-1]["date"],
+                      "min": min(vals), "max": max(vals),
+                      "note": "经济总量景气度，与企业盈利周期同步"}
+    except Exception as e:  # noqa: BLE001
+        errs["gdp"] = str(e)[:80]
+    # 工业增加值同比
+    try:
+        rows = _econ_indus()
+        vals = [r["v"] for r in rows]
+        out["indus"] = {"name": "工业增加值同比", "freq": "monthly", "unit": "%",
+                        "dates": [r["date"] for r in rows], "v": vals,
+                        "acc": [r["acc"] for r in rows],
+                        "cur": vals[-1], "cur_date": rows[-1]["date"],
+                        "min": min(vals), "max": max(vals),
+                        "note": "生产端景气，与 PPI、工业企业利润周期同步"}
+    except Exception as e:  # noqa: BLE001
+        errs["indus"] = str(e)[:80]
+    # 社会消费品零售
+    try:
+        rows = _econ_retail()
+        vals = [r["v"] for r in rows]
+        out["retail"] = {"name": "社会消费品零售", "freq": "monthly", "unit": "%",
+                         "dates": [r["date"] for r in rows], "v": vals,
+                         "amt": [r["amt"] for r in rows],
+                         "cur": vals[-1], "cur_date": rows[-1]["date"],
+                         "min": min(vals), "max": max(vals),
+                         "note": "消费端景气，影响消费板块盈利预期"}
+    except Exception as e:  # noqa: BLE001
+        errs["retail"] = str(e)[:80]
+    # 存款准备金率
+    try:
+        rows = _econ_rrr()
+        vals = [r["v"] for r in rows]
+        out["rrr"] = {"name": "存款准备金率", "freq": "event", "unit": "%",
+                      "dates": [r["date"] for r in rows], "v": vals,
+                      "chg": [r["chg"] for r in rows],
+                      "cur": vals[-1], "cur_date": rows[-1]["date"],
+                      "min": min(vals), "max": max(vals),
+                      "note": "大型金融机构存准率；降准 = 释放流动性，宽松利好股市"}
+    except Exception as e:  # noqa: BLE001
+        errs["rrr"] = str(e)[:80]
+    if not out:
+        raise SourceError(f"经济数据全部失败: {errs}")
+    # 限点数
+    for k, v in out.items():
+        if v["freq"] == "daily" and len(v["dates"]) > _ECON_POINTS:
+            for f in list(v.keys()):
+                if isinstance(v[f], list):
+                    v[f] = v[f][-_ECON_POINTS:]
+    return {"series": out, "errors": errs, "updated": time.time(),
+            "source": "eastmoney(PMI/USDCNH/10Y/M1M2/LPR/信贷/两融/PPI/北向/GDP/工业/社零/存准) + sina(AU0/AG0)"}

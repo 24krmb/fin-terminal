@@ -87,13 +87,6 @@ setInterval(() => {
 }, 1000);
 
 function renderTopStatus(m) {
-  const ph = m.phase || {};
-  const live = ph.stock === "盘中" || ph.futures === "盘中" || ph.futures === "夜盘";
-  const b = $("phaseBadge");
-  const stockTxt = { "盘中": "A股盘中", "午间休市": "A股午休", "集合竞价": "集合竞价", "收盘竞价": "收盘竞价", "已收盘": "A股收盘", "休市": "A股休市" }[ph.stock] || "A股—";
-  const futTxt = { "盘中": "期市盘中", "夜盘": "期市夜盘", "午间休市": "期市午休", "小节休息": "期市休息", "已收盘": "期市收盘" }[ph.futures] || "期市—";
-  b.textContent = stockTxt + " · " + futTxt;
-  b.className = "badge " + (live ? "live" : "dim");
   const st = m.status || {};
   const okTencent = st.tencent && st.tencent.ok, okSina = st.sina && st.sina.ok;
   const okFut = st.futsseapi && st.futsseapi.ok;
@@ -126,12 +119,14 @@ function renderIndices(m) {
   }
   const b = m.breadth;
   if (b && b.up != null) {
+    const flat = b.flat == null ? 0 : b.flat;
     $("brUp").textContent = "涨 " + b.up;
     $("brDown").textContent = "跌 " + b.down;
-    $("brFlat").textContent = "平 " + b.flat;
-    const tot = Math.max(1, b.up + b.down + b.flat);
+    $("brFlat").textContent = "平 " + (b.flat == null ? "—" : b.flat)
+      + (b.limit_up != null ? " · 涨停" + b.limit_up + "/跌停" + b.limit_down : "");
+    const tot = Math.max(1, b.up + b.down + flat);
     $("brBarUp").style.width = (b.up / tot * 100).toFixed(1) + "%";
-    $("brBarFlat").style.width = (b.flat / tot * 100).toFixed(1) + "%";
+    $("brBarFlat").style.width = (flat / tot * 100).toFixed(1) + "%";
     $("brBarDown").style.width = (b.down / tot * 100).toFixed(1) + "%";
   }
   let ta = 0;

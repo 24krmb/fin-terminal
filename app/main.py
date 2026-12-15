@@ -6,26 +6,18 @@ A股 + 商品期货 本地金融终端 —— FastAPI 服务
 import threading
 import time
 from pathlib import Path
-
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-
 from . import poller, sources, store
-
 app = FastAPI(title="FinTerminal", docs_url=None, redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
-
 STATIC = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
-
-# ------------------------------------------------------------- 按需缓存
-
+#  按需缓存
 _cache: dict = {}
 _cache_lock = threading.Lock()
-
-
 def cached(key, ttl, fn):
     now = time.time()
     with _cache_lock:
@@ -53,7 +45,7 @@ def _snap():
         return poller.STATE["futures"]
 
 
-# ------------------------------------------------------------- 页面
+#  页面
 
 @app.get("/")
 def index():
@@ -90,7 +82,13 @@ def bottom_page():
     return FileResponse(STATIC / "bottom.html")
 
 
-# ------------------------------------------------------------- 行情/榜单/板块
+@app.get("/econ")
+def econ_page():
+    """经济数据页"""
+    return FileResponse(STATIC / "econ.html")
+
+
+#  行情/榜单/板块
 
 @app.get("/api/market")
 def api_market():
@@ -127,7 +125,7 @@ def api_news():
         return {"rows": poller.STATE["news"]}
 
 
-# ------------------------------------------------------------- 期货
+#  期货
 
 @app.get("/api/futures")
 def api_futures():
@@ -158,7 +156,7 @@ def api_futures_kline(product: str = Query(...), freq: str = Query("day")):
     return cached(key, ttl, lambda: sources.futures_product_kline(product, snap, freq))
 
 
-# ------------------------------------------------------------- 个股
+#  个股
 
 @app.get("/api/stock/kline")
 def api_stock_kline(symbol: str = Query(...), freq: str = Query("day")):
@@ -224,7 +222,7 @@ def re_search_code(q):
     return None
 
 
-# ------------------------------------------------------------- 自选/预警
+#  自选/预警
 
 @app.get("/api/watchlist")
 def api_watchlist():
@@ -272,7 +270,7 @@ async def api_alert_del(rule_id: str):
     return {"rules": store.remove_alert(rule_id)}
 
 
-# ------------------------------------------------------------- 健康检查
+#  健康检查
 
 @app.get("/api/health")
 def api_health():
@@ -288,12 +286,11 @@ def api_error():
     return JSONResponse({"detail": "not found"}, status_code=404)
 
 
-# ------------------------------------------------------------- 启动
+#  启动
 
-# ------------------------------------------------------------- 申万行业估值
+#  申万行业估值
 
 _SW_STATE: dict = {"rows": [], "updated": 0, "source": "", "error": "", "chg_ok": 0, "last_date": ""}
-
 
 def _sw_loop():
     """后台 15 分钟刷新一次申万行业估值（抓取约 30 个请求，不能阻塞 HTTP）。"""
@@ -307,13 +304,11 @@ def _sw_loop():
             _SW_STATE["error"] = str(e)
         time.sleep(900)
 
-
 @app.get("/api/sw/valuation")
 def api_sw_valuation():
     return dict(_SW_STATE)
 
-
-# ------------------------------------------------------------- 底部研究（股债利差 / ERP）
+#  底部研究（股债利差 / ERP）
 
 _ERP_STATE: dict = {"indexes": {}, "rf_last": {}, "updated": 0, "source": "", "error": "", "win": 250}
 
@@ -336,8 +331,26 @@ def api_bottom_erp():
     return dict(_ERP_STATE)
 
 
+#  经济数据页（PMI / 10Y / 汇率 / 金银比 / M1M2 / LPR / 信贷 / 两融 / PPI）
+_ECON_STATE: dict = {"series": {}, "errors": {}, "updated": 0, "source": "", "error": ""}
+def _econ_loop():
+    """后台 30 分钟刷新一次经济数据（月度/日频，更新不频繁）。"""
+    while True:
+        try:
+            d = sources.econ_data()
+            d["error"] = ""
+            _ECON_STATE.clear()
+            _ECON_STATE.update(d)
+        except Exception as e:  # noqa: BLE001
+            _ECON_STATE["error"] = str(e)
+        time.sleep(1800)
+@app.get("/api/econ")
+def api_econ():
+    return dict(_ECON_STATE)
+
 @app.on_event("startup")
 def _startup():
     poller.start()
     threading.Thread(target=_sw_loop, daemon=True).start()
     threading.Thread(target=_erp_loop, daemon=True).start()
+    threading.Thread(target=_econ_loop, daemon=True).start()

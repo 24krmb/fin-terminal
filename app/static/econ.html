@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>经济数据 · 金融终端</title>
+<link rel="stylesheet" href="/static/common.css">
+<script src="/static/lib/echarts.min.js"></script>
+<style>
+/* ---------- 页面专属：经济数据 ---------- */
+#layout { display: flex; gap: 6px; padding: 6px; height: calc(100vh - 47px); }
+
+/* 左侧功能菜单 */
+#menu { width: 210px; flex: none; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow-y: auto; }
+#menu .m-hd { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--txt-bright); font-weight: 700; letter-spacing: 1px; font-size: 12.5px; flex: none; }
+#menu .m-hd i { font-style: normal; color: var(--gold); margin-right: 6px; }
+#menu .m-item { padding: 10px 14px; color: var(--txt-dim); cursor: pointer; border-left: 2px solid transparent; font-size: 12px; transition: all .15s; flex: none; }
+#menu .m-item:hover { color: var(--txt-bright); background: var(--bg3); }
+#menu .m-item.on { color: var(--gold); border-left-color: var(--gold); background: rgba(240,185,11,.05); }
+#menu .m-item .d { display: block; color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
+#menu .m-foot { margin-top: auto; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--txt-dim); font-size: 10px; line-height: 1.8; flex: none; }
+#menu .m-foot b { color: var(--txt-dim); }
+
+/* 右侧主区 */
+#content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+#cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: none; }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.card .k { color: var(--txt-dim); font-size: 10.5px; }
+.card .v { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+.card .s { color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
+.pctbar { height: 4px; border-radius: 2px; background: var(--bg3); margin-top: 6px; position: relative; overflow: hidden; }
+.pctbar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; }
+
+#chartPanel { flex: 1; min-height: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+#chartPanel .panel-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; }
+#chartPanel .panel-t { color: var(--txt-bright); font-size: 12.5px; font-weight: 700; letter-spacing: 1px; }
+#chartPanel .panel-t i { font-style: normal; color: var(--gold); margin-right: 6px; }
+#chartPanel .panel-sub { color: var(--txt-dim); font-size: 10.5px; }
+#chart { flex: 1; min-height: 0; }
+
+#extremes { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.xcard { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 11px; color: var(--txt-dim); }
+.xcard b { color: var(--txt-bright); font-family: var(--mono); font-weight: 700; font-size: 13px; margin-left: 6px; }
+.xcard .d { color: var(--txt-dim); font-size: 10px; margin-left: 6px; font-family: var(--mono); }
+</style>
+</head>
+<body>
+<header id="hd">
+  <div class="brand">
+    <svg class="logo" width="26" height="26" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t"><b>金融终端</b><span>FIN·TERMINAL</span></div>
+  </div>
+  <span class="page-tag">经济数据</span>
+  <nav class="top-status">
+    <a href="/" class="badge">金融终端</a>
+    <a href="/futures" class="badge">期货专题</a>
+    <a href="/review" class="badge">复盘日报</a>
+    <a href="/sectors" class="badge">板块行业</a>
+    <a href="/valuation" class="badge">行业估值</a>
+    <a href="/bottom" class="badge">底部研究</a>
+    <a href="/econ" class="badge on">经济数据</a>
+    <span class="clock" id="clock">--:--:--</span>
+  </nav>
+</header>
+
+<div id="layout">
+  <!-- 左侧指标菜单 -->
+  <aside id="menu">
+    <div class="m-hd"><i>◆</i>经济数据菜单</div>
+    <div class="m-item on" data-view="pmi">制造业 PMI
+      <span class="d">采购经理人指数，50 为荣枯线；附带非制造业 PMI 对照</span>
+    </div>
+    <div class="m-item" data-view="y10">10Y 国债收益率
+      <span class="d">中债 10 年期国债到期收益率，无风险利率锚</span>
+    </div>
+    <div class="m-item" data-view="fx">人民币对美元
+      <span class="d">美元兑离岸人民币 USDCNH，数值上涨 = 人民币贬值</span>
+    </div>
+    <div class="m-item" data-view="gsr">金银比
+      <span class="d">沪金/沪银（统一元/千克口径），比值越高 = 白银相对越便宜</span>
+    </div>
+    <div class="m-item" data-view="money">M1-M2 剪刀差
+      <span class="d">M1 同比 − M2 同比，剪刀差回升 = 资金活化，常领先股市转暖</span>
+    </div>
+    <div class="m-item" data-view="lpr">LPR 报价利率
+      <span class="d">1 年期 / 5 年期贷款市场报价利率，降息利好股市估值</span>
+    </div>
+    <div class="m-item" data-view="loan">新增人民币贷款
+      <span class="d">月度信贷脉冲，信贷放量 = 信用扩张，与股市走强常同步</span>
+    </div>
+    <div class="m-item" data-view="margin">融资余额
+      <span class="d">两融杠杆资金规模，与大盘同步性极强（约 3 年数据）</span>
+    </div>
+    <div class="m-item" data-view="ppi">PPI 同比
+      <span class="d">工业品出厂价格同比，PPI-CPI 剪刀差看中上游利润分配</span>
+    </div>
+    <div class="m-item" data-view="north">北向资金成交额
+      <span class="d">沪深股通合计成交，外资活跃度代理（净买入 2024-08 起停发）</span>
+    </div>
+    <div class="m-item" data-view="gdp">GDP 同比（季度）
+      <span class="d">经济总量景气度，与企业盈利周期同步</span>
+    </div>
+    <div class="m-item" data-view="indus">工业增加值同比
+      <span class="d">生产端景气，与 PPI、工业企业利润周期同步</span>
+    </div>
+    <div class="m-item" data-view="retail">社会消费品零售
+      <span class="d">消费端景气，影响消费板块盈利预期</span>
+    </div>
+    <div class="m-item" data-view="rrr">存款准备金率
+      <span class="d">大型金融机构存准率调整历史，降准 = 释放流动性</span>
+    </div>
+  </aside>
+
+  <!-- 右侧内容 -->
+  <section id="content">
+    <div id="cards">
+      <div class="card"><div class="k" id="c1k">—</div><div class="v num" id="c1v">—</div><div class="pctbar"><i id="c1bar"></i></div><div class="s" id="c1s"></div></div>
+      <div class="card"><div class="k" id="c2k">—</div><div class="v num" id="c2v">—</div><div class="s" id="c2s"></div></div>
+      <div class="card"><div class="k" id="c3k">—</div><div class="v num" id="c3v">—</div><div class="s" id="c3s"></div></div>
+      <div class="card"><div class="k" id="c4k">—</div><div class="v num" id="c4v">—</div><div class="pctbar"><i id="c4bar"></i></div><div class="s" id="c4s"></div></div>
+    </div>
+
+    <div id="chartPanel">
+      <div class="panel-hd">
+        <span class="panel-t"><i>◆</i><span id="chartTitle">经济数据走势</span></span>
+        <span class="panel-sub" id="chartSub"></span>
+      </div>
+      <div id="chart"></div>
+    </div>
+
+    <div id="extremes">
+      <div class="xcard" id="x1">—</div>
+      <div class="xcard" id="x2">—</div>
+      <div class="xcard" id="x3">—</div>
+      <div class="xcard" id="x4">—</div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let DATA = null, chart = null, view = new URLSearchParams(location.search).get("v") || "pmi";
+
+/* 时钟（与首页一致） */
+setInterval(() => {
+  const d = new Date();
+  $("clock").textContent = [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map((x) => String(x).padStart(2, "0")).join(":");
+}, 1000);
+
+fetch("/api/econ").then(r => r.json()).then(d => {
+  DATA = d;
+  renderMenu();
+  render();
+  setInterval(render, 30000);
+});
+
+function renderMenu() {
+  const s = DATA.series || {};
+  document.querySelectorAll("#menu .m-item").forEach(el => {
+    const k = el.dataset.view;
+    el.style.display = s[k] ? "" : "none";
+    el.onclick = () => { view = k; renderMenu(); render(); };
+    el.classList.toggle("on", k === view);
+  });
+  if (!s[view]) view = Object.keys(s)[0] || "";
+}
+
+const PCT = (v, arr) => arr.length ? (arr.filter(x => x <= v).length / arr.length * 100) : null;
+const pctColor = (p) => p >= 70 ? "#f36" : p <= 30 ? "#0c9" : "#f0b90b";
+const fmtDate = (d) => d || "—";
+
+function render() {
+  if (!DATA || !DATA.series || !DATA.series[view]) return;
+  const h = DATA.series[view];
+  const n = h.dates.length, cur = h.cur;
+  const pct = PCT(cur, h.v);
+
+  /* 摘要卡：按指标定制 */
+  if (view === "pmi") {
+    $("c1k").textContent = "制造业 PMI（最新月）";
+    $("c1v").textContent = fmt(cur);
+    $("c1v").style.color = cur >= 50 ? "#f36" : "#0c9";
+    $("c1s").textContent = cur >= 50 ? "荣枯线上方 · 扩张区间" : "荣枯线下方 · 收缩区间";
+    const nv = h.nv[n - 1];
+    $("c2k").textContent = "非制造业 PMI";
+    $("c2v").textContent = nv == null ? "—" : fmt(nv);
+    $("c2s").textContent = nv == null ? "" : (nv >= 50 ? "扩张区间" : "收缩区间");
+    $("c3k").textContent = "历史区间（" + n + "个月）";
+    $("c3v").innerHTML = `${fmt(h.min)} ~ ${fmt(h.max)}`;
+    $("c3s").textContent = "50 为荣枯分界";
+    $("c4k").textContent = "历史分位（当前在区间内的位置）";
+    $("c4v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c4bar").style.width = (pct || 0) + "%";
+    $("c4bar").style.background = pctColor(pct);
+    $("c4s").textContent = "分位越低 = 制造业越弱";
+  } else if (view === "money") {
+    $("c1k").textContent = "M1-M2 剪刀差（最新月）";
+    $("c1v").textContent = fmt(cur);
+    $("c1v").style.color = cur >= 0 ? "#f36" : "#0c9";
+    $("c1s").textContent = cur >= 0 ? "M1 增速高于 M2 · 资金活化" : "M1 弱于 M2 · 资金沉淀";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    $("c2k").textContent = "M1 同比";
+    $("c2v").textContent = fmt(h.m1[n - 1]);
+    $("c2s").textContent = "狭义货币（现金 + 企业活期）";
+    $("c3k").textContent = "M2 同比";
+    $("c3v").textContent = fmt(h.m2[n - 1]);
+    $("c3s").textContent = "广义货币";
+    $("c4k").textContent = "历史分位（剪刀差位置）";
+    $("c4v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c4bar").style.width = (pct || 0) + "%";
+    $("c4bar").style.background = pctColor(pct);
+    $("c4s").textContent = "剪刀差越高 = 资金活化越强";
+  } else if (view === "lpr") {
+    $("c1k").textContent = "LPR 1 年期（最新）";
+    $("c1v").textContent = fmt(cur);
+    $("c1s").textContent = h.note || "";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    $("c2k").textContent = "LPR 5 年期";
+    $("c2v").textContent = fmt(h.y5[n - 1]);
+    $("c2s").textContent = "房贷等长期贷款利率锚";
+    $("c3k").textContent = "5Y − 1Y 利差";
+    $("c3v").textContent = fmt(+(h.y5[n - 1] - h.v[n - 1]).toFixed(2));
+    $("c3s").textContent = "利差走阔 = 长期贷款相对更受益";
+    $("c4k").textContent = "更新日期";
+    $("c4v").textContent = h.cur_date;
+    $("c4s").textContent = "每月 20 日更新";
+  } else if (view === "loan") {
+    $("c1k").textContent = "新增贷款（最新月）";
+    $("c1v").textContent = fmt(cur);
+    $("c1s").textContent = h.note || "";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    const yoy = h.yoy[n - 1];
+    $("c2k").textContent = "增量同比";
+    $("c2v").textContent = yoy == null ? "—" : (yoy >= 0 ? "+" : "") + fmt(yoy) + "%";
+    $("c2v").style.color = yoy == null ? "" : (yoy >= 0 ? "#f36" : "#0c9");
+    $("c2s").textContent = "较上年同月多增/少增";
+    $("c3k").textContent = "历史区间";
+    $("c3v").innerHTML = `${fmt(h.min)} ~ ${fmt(h.max)}`;
+    $("c3s").textContent = "样本 " + n + " 个月";
+    $("c4k").textContent = "更新日期";
+    $("c4v").textContent = h.cur_date;
+    $("c4s").textContent = "";
+  } else if (view === "margin") {
+    $("c1k").textContent = "融资余额（最新）";
+    $("c1v").textContent = fmt(cur);
+    $("c1s").textContent = h.note || "";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    $("c2k").textContent = "上证指数（同日）";
+    $("c2v").textContent = fmt(h.sh[n - 1]);
+    $("c2s").textContent = "杠杆资金与大盘高度同步";
+    $("c3k").textContent = "历史分位（全样本）";
+    $("c3v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c3s").textContent = "分位越高 = 杠杆资金越热";
+    const d5 = h.v[n - 1] - h.v[n - 6];
+    $("c4k").textContent = "近 5 日变化";
+    $("c4v").textContent = (d5 >= 0 ? "+" : "") + fmt(+d5.toFixed(0)) + " 亿";
+    $("c4v").style.color = d5 >= 0 ? "#f36" : "#0c9";
+    $("c4s").textContent = "加杠杆提速 / 降温";
+  } else if (view === "ppi") {
+    $("c1k").textContent = "PPI 同比（最新月）";
+    $("c1v").textContent = fmt(cur);
+    $("c1v").style.color = cur >= 0 ? "#f36" : "#0c9";
+    $("c1s").textContent = h.note || "";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    const cpi = h.cpi[n - 1];
+    $("c2k").textContent = "CPI 同比";
+    $("c2v").textContent = cpi == null ? "—" : fmt(cpi);
+    $("c2s").textContent = "居民消费价格";
+    $("c3k").textContent = "CPI-PPI 剪刀差";
+    $("c3v").textContent = cpi == null ? "—" : fmt(+(cpi - cur).toFixed(1));
+    $("c3s").textContent = "PPI 高于 CPI → 中上游利润占优";
+    $("c4k").textContent = "历史分位（全样本）";
+    $("c4v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c4bar").style.width = (pct || 0) + "%";
+    $("c4bar").style.background = pctColor(pct);
+    $("c4s").textContent = "PPI 越接近高位 = 工业越景气";
+  } else if (view === "north") {
+    $("c1k").textContent = "北向成交额（最新）";
+    $("c1v").textContent = fmt(cur);
+    $("c1s").textContent = h.note || "";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    $("c2k").textContent = "上证指数（同日）";
+    $("c2v").textContent = fmt(h.sh[n - 1]);
+    $("c2s").textContent = "外资活跃度与大盘对照";
+    $("c3k").textContent = "历史分位（全样本）";
+    $("c3v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c3s").textContent = "分位越高 = 外资交易越活跃";
+    const d5 = h.v[n - 1] - h.v[n - 6];
+    $("c4k").textContent = "近 5 日均值变化";
+    const m5 = (h.v.slice(n - 5).reduce((a, b) => a + b, 0) / 5) - (h.v.slice(n - 10, n - 5).reduce((a, b) => a + b, 0) / 5);
+    $("c4v").textContent = (m5 >= 0 ? "+" : "") + fmt(+m5.toFixed(0)) + " 亿";
+    $("c4v").style.color = m5 >= 0 ? "#f36" : "#0c9";
+    $("c4s").textContent = "活跃度升温 / 降温";
+  } else if (view === "gdp") {
+    $("c1k").textContent = "GDP 同比（最新季）";
+    $("c1v").textContent = fmt(cur);
+    $("c1v").style.color = cur >= 5 ? "#f36" : "#0c9";
+    $("c1s").textContent = h.note || "";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    $("c2k").textContent = "历史分位（全样本）";
+    $("c2v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c2s").textContent = "分位越高 = 经济越景气";
+    $("c3k").textContent = "历史区间";
+    $("c3v").innerHTML = `${fmt(h.min)} ~ ${fmt(h.max)}`;
+    $("c3s").textContent = "样本 " + n + " 个季度";
+    $("c4k").textContent = "更新日期";
+    $("c4v").textContent = h.cur_date;
+    $("c4s").textContent = "季度末数据，次月发布";
+  } else if (view === "indus") {
+    $("c1k").textContent = "工业增加值同比（最新月）";
+    $("c1v").textContent = fmt(cur);
+    $("c1v").style.color = cur >= 5 ? "#f36" : "#0c9";
+    $("c1s").textContent = h.note || "";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    $("c2k").textContent = "累计同比";
+    $("c2v").textContent = h.acc[n - 1] == null ? "—" : fmt(h.acc[n - 1]);
+    $("c2s").textContent = "年初至今累计";
+    $("c3k").textContent = "历史区间";
+    $("c3v").innerHTML = `${fmt(h.min)} ~ ${fmt(h.max)}`;
+    $("c3s").textContent = "样本 " + n + " 个月";
+    $("c4k").textContent = "历史分位（全样本）";
+    $("c4v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c4bar").style.width = (pct || 0) + "%";
+    $("c4bar").style.background = pctColor(pct);
+    $("c4s").textContent = "分位越高 = 生产端越景气";
+  } else if (view === "retail") {
+    $("c1k").textContent = "社零同比（最新月）";
+    $("c1v").textContent = fmt(cur);
+    $("c1v").style.color = cur >= 5 ? "#f36" : "#0c9";
+    $("c1s").textContent = h.note || "";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    $("c2k").textContent = "当月总额";
+    $("c2v").textContent = h.amt[n - 1] == null ? "—" : fmt(h.amt[n - 1]) + " 亿";
+    $("c2s").textContent = "社会消费品零售总额";
+    $("c3k").textContent = "历史区间";
+    $("c3v").innerHTML = `${fmt(h.min)} ~ ${fmt(h.max)}`;
+    $("c3s").textContent = "样本 " + n + " 个月";
+    $("c4k").textContent = "历史分位（全样本）";
+    $("c4v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c4bar").style.width = (pct || 0) + "%";
+    $("c4bar").style.background = pctColor(pct);
+    $("c4s").textContent = "分位越高 = 消费越强";
+  } else if (view === "rrr") {
+    $("c1k").textContent = "存准率（最新）";
+    $("c1v").textContent = fmt(cur);
+    $("c1v").style.color = "#f0b90b";
+    $("c1s").textContent = "大型金融机构存款准备金率";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    const chg = h.chg[n - 1];
+    $("c2k").textContent = "最近一次调整";
+    $("c2v").textContent = chg == null ? "—" : (chg > 0 ? "+" : "") + chg.toFixed(2) + " pct";
+    $("c2v").style.color = chg == null ? "" : (chg < 0 ? "#f36" : "#0c9");
+    $("c2s").textContent = chg < 0 ? "降准 = 释放流动性" : chg > 0 ? "加息准 = 收紧流动性" : "未变动";
+    $("c3k").textContent = "历史区间";
+    $("c3v").innerHTML = `${fmt(h.min)} ~ ${fmt(h.max)}`;
+    $("c3s").textContent = "样本 " + n + " 次调整";
+    $("c4k").textContent = "历史分位（全样本）";
+    $("c4v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c4bar").style.width = (pct || 0) + "%";
+    $("c4bar").style.background = pctColor(pct);
+    $("c4s").textContent = "分位越低 = 货币政策越宽松";
+  } else {
+    $("c1k").textContent = h.name + "（最新）";
+    $("c1v").textContent = fmt(cur);
+    $("c1s").textContent = h.note || "";
+    $("c1bar").style.width = (pct || 0) + "%";
+    $("c1bar").style.background = pctColor(pct);
+    $("c2k").textContent = "历史分位（全样本）";
+    $("c2v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+    $("c2s").textContent = "分位越高 = 数值越接近历史高位";
+    $("c3k").textContent = "历史区间";
+    $("c3v").innerHTML = `${fmt(h.min)} ~ ${fmt(h.max)}`;
+    $("c3s").textContent = "样本 " + n + " 个" + (h.freq === "monthly" ? "月" : "个交易日");
+    $("c4k").textContent = "更新日期";
+    $("c4v").textContent = h.cur_date;
+    $("c4s").textContent = "";
+  }
+
+  /* 极值条 */
+  const loIdx = h.v.indexOf(h.min), hiIdx = h.v.indexOf(h.max);
+  const avg = h.v.reduce((a, b) => a + b, 0) / n;
+  $("x1").innerHTML = "历史最低<b>" + fmt(h.min) + "</b><span class='d'>" + fmtDate(h.dates[loIdx]) + "</span>";
+  $("x2").innerHTML = "历史最高<b>" + fmt(h.max) + "</b><span class='d'>" + fmtDate(h.dates[hiIdx]) + "</span>";
+  $("x3").innerHTML = "全样本均值<b>" + fmt(+avg.toFixed(2)) + "</b>";
+  $("x4").innerHTML = "当前偏离均值<b>" + (cur - avg >= 0 ? "+" : "") + (+(cur - avg).toFixed(2)) + "</b>";
+
+  renderChart(h);
+}
+
+function fmt(x) {
+  if (x == null) return "—";
+  return (x % 1 === 0 && Math.abs(x) >= 100) ? x.toLocaleString("en-US") : (+x).toFixed(x < 10 && view !== "fx" ? 1 : 2);
+}
+
+function renderChart(h) {
+  if (!chart) chart = echarts.init($("chart"));
+  const monthly = h.freq === "monthly";
+  const grid = { left: 56, right: monthly ? 56 : 24, top: 40, bottom: 64 };
+  const series = [];
+  let sub = "";
+  if (view === "pmi") {
+    sub = "制造业 PMI（左轴）vs 非制造业 PMI（右轴）· 虚线 50 荣枯线";
+    series.push(
+      { name: "制造业PMI", type: "line", data: h.v, showSymbol: false, z: 5,
+        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" },
+        markLine: markLine50(false) },
+      { name: "非制造业PMI", type: "line", data: h.nv, showSymbol: false, z: 3, yAxisIndex: 1,
+        lineStyle: { color: "#4d9fff", width: 1.2, opacity: .85 }, itemStyle: { color: "#4d9fff" } },
+    );
+  } else if (view === "y10") {
+    sub = "中债 10 年期国债到期收益率（%）· 日频";
+    series.push({ name: "10Y国债收益率", type: "line", data: h.v, showSymbol: false, z: 5,
+      lineStyle: { color: "#f0b90b", width: 1.8 }, itemStyle: { color: "#f0b90b" },
+      areaStyle: { color: "rgba(240,185,11,.10)" } });
+  } else if (view === "fx") {
+    sub = "美元兑离岸人民币 USDCNH · 上涨 = 人民币贬值";
+    series.push({ name: "USDCNH", type: "line", data: h.v, showSymbol: false, z: 5,
+      lineStyle: { color: "#4d9fff", width: 1.8 }, itemStyle: { color: "#4d9fff" } });
+  } else if (view === "gsr") {
+    sub = "金银比（左轴）· 右轴为沪金(元/克)与沪银(元/千克)现价";
+    series.push(
+      { name: "金银比", type: "line", data: h.v, showSymbol: false, z: 5,
+        lineStyle: { color: "#f0b90b", width: 1.8 }, itemStyle: { color: "#f0b90b" } },
+      { name: "沪金(元/克)", type: "line", data: h.au, showSymbol: false, z: 3, yAxisIndex: 1,
+        lineStyle: { color: "#f36", width: 1, opacity: .7 }, itemStyle: { color: "#f36" } },
+      { name: "沪银(元/千克)", type: "line", data: h.ag, showSymbol: false, z: 3, yAxisIndex: 1,
+        lineStyle: { color: "#8b97a8", width: 1, opacity: .7 }, itemStyle: { color: "#8b97a8" } },
+    );
+  } else if (view === "money") {
+    sub = "金线 = M1−M2 剪刀差（%）· 蓝线 M1 同比 · 灰线 M2 同比 · 虚线 0 轴";
+    series.push(
+      { name: "剪刀差(M1−M2)", type: "line", data: h.v, showSymbol: false, z: 5,
+        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" },
+        markLine: markLineVal(0, "0 轴") },
+      { name: "M1 同比", type: "line", data: h.m1, showSymbol: false, z: 3,
+        lineStyle: { color: "#4d9fff", width: 1.2, opacity: .85 }, itemStyle: { color: "#4d9fff" } },
+      { name: "M2 同比", type: "line", data: h.m2, showSymbol: false, z: 3,
+        lineStyle: { color: "#8b97a8", width: 1.2, opacity: .85 }, itemStyle: { color: "#8b97a8" } },
+    );
+  } else if (view === "lpr") {
+    sub = "LPR 1 年期 vs 5 年期（%）· 每月 20 日更新";
+    series.push(
+      { name: "1 年期", type: "line", data: h.v, showSymbol: false, z: 5,
+        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" },
+        step: "end" },
+      { name: "5 年期", type: "line", data: h.y5, showSymbol: false, z: 3,
+        lineStyle: { color: "#4d9fff", width: 1.5 }, itemStyle: { color: "#4d9fff" },
+        step: "end" },
+    );
+  } else if (view === "loan") {
+    sub = "新增人民币贷款月度增量（亿元，柱）· 右轴为增量同比(%)";
+    series.push(
+      { name: "新增贷款(亿元)", type: "bar", data: h.v, z: 4,
+        itemStyle: { color: "rgba(240,185,11,.75)" } },
+      { name: "增量同比(%)", type: "line", data: h.yoy, showSymbol: false, z: 5, yAxisIndex: 1,
+        lineStyle: { color: "#4d9fff", width: 1.5 }, itemStyle: { color: "#4d9fff" },
+        markLine: markLineVal(0, "0") },
+    );
+  } else if (view === "margin") {
+    sub = "融资余额（左轴，亿元）· 右轴为上证指数同日收盘";
+    series.push(
+      { name: "融资余额(亿元)", type: "line", data: h.v, showSymbol: false, z: 5,
+        lineStyle: { color: "#f0b90b", width: 1.8 }, itemStyle: { color: "#f0b90b" },
+        areaStyle: { color: "rgba(240,185,11,.10)" } },
+      { name: "上证指数", type: "line", data: h.sh, showSymbol: false, z: 3, yAxisIndex: 1,
+        lineStyle: { color: "#4d9fff", width: 1.2, opacity: .85 }, itemStyle: { color: "#4d9fff" } },
+    );
+  } else if (view === "ppi") {
+    sub = "PPI 同比 vs CPI 同比（%）· 虚线 0 轴";
+    series.push(
+      { name: "PPI 同比", type: "line", data: h.v, showSymbol: false, z: 5,
+        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" },
+        markLine: markLineVal(0, "0 轴") },
+      { name: "CPI 同比", type: "line", data: h.cpi, showSymbol: false, z: 3,
+        lineStyle: { color: "#4d9fff", width: 1.2, opacity: .85 }, itemStyle: { color: "#4d9fff" } },
+    );
+  } else if (view === "north") {
+    sub = "北向成交额（左轴，亿元，柱）· 右轴为上证指数同日收盘";
+    series.push(
+      { name: "北向成交额(亿元)", type: "bar", data: h.v, z: 4,
+        itemStyle: { color: "rgba(240,185,11,.75)" } },
+      { name: "上证指数", type: "line", data: h.sh, showSymbol: false, z: 5, yAxisIndex: 1,
+        lineStyle: { color: "#4d9fff", width: 1.5 }, itemStyle: { color: "#4d9fff" } },
+    );
+  } else if (view === "gdp") {
+    sub = "GDP 季度累计同比（%）· 金色线";
+    series.push(
+      { name: "GDP 同比", type: "line", data: h.v, showSymbol: true, symbolSize: 4, z: 5,
+        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" },
+        areaStyle: { color: "rgba(240,185,11,.10)" } },
+    );
+  } else if (view === "indus") {
+    sub = "工业增加值当月同比 vs 累计同比（%）";
+    series.push(
+      { name: "当月同比", type: "line", data: h.v, showSymbol: false, z: 5,
+        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" } },
+      { name: "累计同比", type: "line", data: h.acc, showSymbol: false, z: 3,
+        lineStyle: { color: "#4d9fff", width: 1.2, opacity: .85 }, itemStyle: { color: "#4d9fff" } },
+    );
+  } else if (view === "retail") {
+    sub = "社零当月总额（左轴，亿元，柱）· 右轴为同比(%)";
+    series.push(
+      { name: "当月总额(亿元)", type: "bar", data: h.amt, z: 4,
+        itemStyle: { color: "rgba(240,185,11,.75)" } },
+      { name: "同比(%)", type: "line", data: h.v, showSymbol: false, z: 5, yAxisIndex: 1,
+        lineStyle: { color: "#4d9fff", width: 1.5 }, itemStyle: { color: "#4d9fff" } },
+    );
+  } else if (view === "rrr") {
+    sub = "大型金融机构存准率（%，阶梯线）· 每次调整为台阶";
+    series.push(
+      { name: "存准率", type: "line", data: h.v, showSymbol: true, symbolSize: 4, z: 5,
+        step: "end",
+        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" },
+        areaStyle: { color: "rgba(240,185,11,.10)" } },
+    );
+  }
+  chart.setOption({
+    tooltip: { trigger: "axis", axisPointer: { type: "cross", label: { backgroundColor: "#161c26" } } },
+    legend: { top: 6, textStyle: { color: "#7d8b9e", fontSize: 11 }, itemWidth: 14 },
+    grid,
+    xAxis: { type: "category", data: h.dates, boundaryGap: monthly, axisLine: { lineStyle: { color: "#2a3547" } },
+             axisLabel: { color: "#7d8b9e", fontSize: 10 } },
+    yAxis: yAxisDefs(h, monthly),
+    dataZoom: [{ type: "inside", start: h.freq === "daily" ? 55 : (h.freq === "monthly" ? 50 : 0), end: 100 },
+               { type: "slider", height: 18, bottom: 10 }],
+    series,
+  }, true);
+}
+
+function zoomStart() { return view === "pmi" ? 50 : 55; }
+
+function yAxisDefs(h, monthly) {
+  const base = { type: "value", scale: true, axisLine: { show: false }, axisLabel: { color: "#7d8b9e", fontSize: 10 },
+                 splitLine: { lineStyle: { color: "#1f2735" } } };
+  const defs = [base];
+  if (view === "pmi" || view === "gsr" || view === "margin" || view === "loan" || view === "north" || view === "retail") defs.push({ ...base, splitLine: { show: false } });
+  return defs;
+}
+
+function markLine50() {
+  return { silent: true, symbol: "none",
+    lineStyle: { color: "#8b97a8", type: "dashed", width: 1 },
+    label: { color: "#8b97a8", fontSize: 10, formatter: "荣枯线 50", position: "insideEndTop" },
+    data: [{ yAxis: 50 }] };
+}
+
+function markLineVal(val, label) {
+  return { silent: true, symbol: "none",
+    lineStyle: { color: "#8b97a8", type: "dashed", width: 1 },
+    label: { color: "#8b97a8", fontSize: 10, formatter: label, position: "insideEndTop" },
+    data: [{ yAxis: val }] };
+}
+
+window.addEventListener("resize", () => chart && chart.resize());
+</script>
+</body>
+</html>
