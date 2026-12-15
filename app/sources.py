@@ -1,0 +1,625 @@
+# -*- coding: utf-8 -*-
+"""
+金融终端多源数据层
+==================
+数据源优先级(自动降级，全部免费公开接口，无需注册 token)：
+  A股/指数快照 : 腾讯 qt.gtimg.cn  ←  新浪 hq.sinajs.cn  ←  演示数据
+  排行榜       : 新浪 Market_Center(含北交所)
+  板块(行业/概念): 东财 push2 clist(若可达) ← 新浪 newSinaHy/newFLJK
+  涨跌家数     : 东财 push2 ulist f104/f105/f106(不可达时返回 None，前端显示 -)
+  期货全景     : 东财 futsseapi(六大交易所，主连/具体合约/持仓量)
+  个股K线      : 腾讯 fqkline(日/周/月，前复权) ← 东财 push2his ← 新浪(不复权)
+  分时         : 腾讯 minute/query ← 东财 trends2
+  期货K线      : 新浪 InnerFuturesNewService(日K/分钟)
+  资讯         : 新浪 7x24 全球直播
+  搜索         : 腾讯 smartbox
+"""
+import json
+import re
+import threading
+import time
+from datetime import datetime
+import requests
+_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+       "(KHTML, like Gecko) Chrome/159.0.8154 Safari/537.36")
+_COMMON_HEADERS = {"User-Agent": _UA, "Accept": "*/*", "Connection": "keep-alive"}
+_session_local = threading.local()
+def _session():
+    if not hasattr(_session_local, "s"):
+        s = requests.Session()
+        s.headers.update(_COMMON_HEADERS)
+        _session_local.s = s
+    return _session_local.s
+class SourceError(Exception):
+    pass
+def _get(url, *, headers=None, retries=2, timeout=8, params=None):
+    last = None
+    for i in range(max(1, retries)):
+        try:
+            r = _session().get(url, headers=headers, timeout=timeout, params=params)
+            if r.status_code == 200:
+                return r
+            last = SourceError(f"HTTP {r.status_code} {url[:80]}")
+        except Exception as e:  # noqa: BLE001
+            last = e
+        time.sleep(0.25 * (i + 1))
+    raise last if last else SourceError(url)
+#  腾讯快照
+def _tx_parse(item: str):
+    p = item.split("~")
+    if len(p) < 36 or not p[3]:
+        return None
+    try:
+        amount = 0.0
+        if "/" in p[35]:
+            seg = p[35].split("/")
+            if len(seg) >= 3:
+                amount = float(seg[2])
+        return {
+            "code": p[2], "market": ("sh" if item.startswith("v_sh") else "sz" if item.startswith("v_sz") else "bj"),
+            "name": p[1],
+            "price": float(p[3] or 0), "prev_close": float(p[4] or 0), "open": float(p[5] or 0),
+            "volume": float(p[6] or 0),                     # 手
+            "amount": amount,                               # 元
+            "change": float(p[31] or 0), "pct": float(p[32] or 0),
+            "high": float(p[33] or 0), "low": float(p[34] or 0),
+            "turnover": float(p[38]) if p[38] not in ("", None) else None,
+            "pe": float(p[39]) if p[39] not in ("", None) else None,
+            "float_mv": float(p[44]) if len(p) > 44 and p[44] else None,   # 亿
+            "total_mv": float(p[45]) if len(p) > 45 and p[45] else None,   # 亿
+            "time": p[30] if len(p) > 30 else "",
+        }
+    except (ValueError, IndexError):
+        return None
+
+
+def tencent_quotes(codes):
+    """批量实时快照，codes 形如 ['sh600519', 'sz399001']；单次最多 60 个自动分批。"""
+    out = {}
+    for i in range(0, len(codes), 60):
+        batch = codes[i:i + 60]
+        url = "https://qt.gtimg.cn/q=" + ",".join(batch)
+        r = _get(url, retries=2, timeout=6)
+        text = r.content.decode("gbk", "ignore")
+        for m in re.finditer(r'v_(\w+)="([^"]*)"', text):
+            item = _tx_parse(m.group(2))
+            if item:
+                out[m.group(1)] = item
+    return out
+
+
+def sina_quotes(codes):
+    """新浪快照(含五档)，codes 形如 ['sh600519']。"""
+    out = {}
+    for i in range(0, len(codes), 50):
+        batch = codes[i:i + 50]
+        r = _get("https://hq.sinajs.cn/list=" + ",".join(batch),
+                 headers={"Referer": "https://finance.sina.com.cn"}, retries=2, timeout=6)
+        text = r.content.decode("gbk", "ignore")
+        for m in re.finditer(r'hq_str_(\w+)="([^"]*)"', text):
+            parts = m.group(2).split(",")
+            if len(parts) < 32 or not parts[0]:
+                continue
+            try:
+                out[m.group(1)] = {
+                    "code": m.group(1)[2:], "name": parts[0],
+                    "open": float(parts[1] or 0), "prev_close": float(parts[2] or 0),
+                    "price": float(parts[3] or 0), "high": float(parts[4] or 0),
+                    "low": float(parts[5] or 0),
+                    "volume": float(parts[8] or 0) / 100.0,        # 股 -> 手
+                    "amount": float(parts[9] or 0),
+                    "date": parts[30], "time": parts[31],
+                    "bids": [[parts[i], parts[i + 1]] for i in range(11, 20, 2)],
+                    "asks": [[parts[i], parts[i + 1]] for i in range(21, 30, 2)],
+                }
+            except (ValueError, IndexError):
+                continue
+    return out
+
+
+#  排行榜
+
+_SINA_RANK_URL = ("https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+                  "Market_Center.getHQNodeData")
+
+def sina_rank(kind: str, num: int = 60):
+    """kind: gainers 涨幅榜 / losers 跌幅榜 / amount 成交额榜 / turnover 换手率榜"""
+    sort = {"gainers": "changepercent", "losers": "changepercent",
+            "amount": "amount", "turnover": "turnoverratio"}[kind]
+    asc = 1 if kind == "losers" else 0
+    r = _get(f"{_SINA_RANK_URL}?node=hs_a&sort={sort}&asc={asc}&num={num}&page=1", timeout=10)
+    rows = json.loads(r.text)
+    out = []
+    for s in rows:
+        try:
+            sym = s["symbol"]                       # sh600519 / sz300278 / bj920992
+            out.append({
+                "code": sym[2:], "market": sym[:2], "symbol": sym, "name": s["name"],
+                "price": float(s["trade"] or 0), "pct": float(s["changepercent"] or 0),
+                "change": float(s["pricechange"] or 0),
+                "volume": float(s["volume"] or 0) / 100.0,
+                "amount": float(s["amount"] or 0),
+                "turnover": float(s["turnoverratio"] or 0),
+                "pe": s.get("per"), "pb": s.get("pb"),
+            })
+        except (ValueError, KeyError, TypeError):
+            continue
+    return out
+
+
+#  板块
+
+def sina_boards(kind: str):
+    """kind: industry 行业 / concept 概念。板块涨跌幅取第 5 字段(新浪口径)。"""
+    if kind == "industry":
+        r = _get("https://vip.stock.finance.sina.com.cn/q/view/newSinaHy.php", timeout=8)
+        body = r.content.decode("gbk", "ignore")
+        m = re.search(r"\{.*\}", body, re.S)
+    else:
+        r = _get("https://vip.stock.finance.sina.com.cn/q/view/newFLJK.php?param=class", timeout=8)
+        body = r.content.decode("gbk", "ignore")
+        m = re.search(r"\{.*\}", body, re.S)
+    if not m:
+        raise SourceError("板块数据格式异常")
+    data = json.loads(m.group(0))
+    out = []
+    for _, v in data.items():
+        f = v.split(",")
+        if len(f) < 13:
+            continue
+        try:
+            out.append({
+                "name": f[1], "count": int(f[2] or 0),
+                "pct": float(f[5] or 0), "amount": float(f[6] or 0),
+                "leader_name": f[12], "leader_code": f[8], "leader_pct": float(f[9] or 0),
+                "kind": kind,
+            })
+        except (ValueError, IndexError):
+            continue
+    return out
+
+
+def em_boards(kind: str):
+    """东财板块(数据更全：主力净流入/板块涨跌家数)。可达性差时抛异常自动降级。"""
+    fs = "m:90+t:2+f:!50" if kind == "industry" else "m:90+t:3+f:!50"
+    url = ("https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=120&po=1&np=1"
+           f"&fltt=2&invt=2&fid=f3&fs={fs}"
+           "&fields=f3,f6,f12,f14,f62,f104,f105,f128,f136")
+    r = _get(url, headers={"Referer": "https://quote.eastmoney.com/"}, retries=3, timeout=8)
+    diff = (r.json().get("data") or {}).get("diff") or []
+    out = []
+    for d in diff:
+        try:
+            out.append({
+                "name": d["f14"], "pct": float(d["f3"]),
+                "amount": float(d.get("f6") or 0),
+                "net_inflow": float(d.get("f62") or 0),
+                "up": d.get("f104"), "down": d.get("f105"),
+                "leader_name": (d.get("f128") or "").split("-")[0] if d.get("f128") else "",
+                "leader_pct": d.get("f136"), "kind": kind,
+            })
+        except (ValueError, TypeError, KeyError):
+            continue
+    if not out:
+        raise SourceError("东财板块为空")
+    return out
+
+
+def em_breadth():
+    """东财涨跌家数(沪深+北证)。失败抛异常。"""
+    url = ("https://push2.eastmoney.com/api/qt/ulist.np/get?secids=1.000001,0.399001,0.899050"
+           "&fields=f12,f14,f104,f105,f106")
+    r = _get(url, headers={"Referer": "https://quote.eastmoney.com/"}, retries=2, timeout=8)
+    diff = (r.json().get("data") or {}).get("diff") or []
+    up = down = flat = 0
+    for d in diff:
+        up += int(d.get("f104") or 0)
+        down += int(d.get("f105") or 0)
+        flat += int(d.get("f106") or 0)
+    return {"up": up, "down": down, "flat": flat}
+
+
+#  期货
+
+EXCHANGES = [("SHFE", "上期所"), ("DCE", "大商所"), ("CZCE", "郑商所"),
+             ("INE", "能源中心"), ("GFEX", "广期所"), ("CFFEX", "中金所")]
+
+
+def fut_exchange(ex):
+    # 注意：field 参数为空会导致所有字段被过滤成空对象，因此不传 field
+    r = _get(f"https://futsseapi.eastmoney.com/list/{ex}?orderBy=vol&sort=desc"
+             f"&pageSize=600&pageIndex=0", timeout=10, retries=2)
+    d = r.json()
+    return d.get("list") or []
+
+
+def _f(x, default=0.0):
+    try:
+        v = float(x)
+        return v
+    except (TypeError, ValueError):
+        return default
+
+
+def _is_main(name: str) -> bool:
+    return ("主连" in name) and ("次" not in name) and ("当" not in name) and ("下" not in name)
+
+
+def futures_snapshot():
+    """全市场期货快照：主连行 + 按品种归组的全部合约(期限结构用)。"""
+    main_rows, by_product, raw = [], {}, {}
+    for ex, ex_cn in EXCHANGES:
+        try:
+            items = fut_exchange(ex)
+        except Exception:  # noqa: BLE001
+            continue
+        raw[ex] = items
+        for it in items:
+            dm, name = str(it.get("dm") or ""), str(it.get("name") or "")
+            p = _f(it.get("p"))
+            if not dm or not name or p <= 0:
+                continue
+            row = {
+                "code": dm, "name": name, "exchange": ex, "exchange_cn": ex_cn,
+                "price": p, "prev_settle": _f(it.get("zjsj")),
+                "change": _f(it.get("zde")), "pct": _f(it.get("zdf")),
+                "open": _f(it.get("o")), "high": _f(it.get("h")),
+                "low": _f(it.get("l")),
+                "volume": _f(it.get("vol")), "amount": _f(it.get("cje")),
+                "open_interest": _f(it.get("ccl")),
+                "oi_change": _f(it.get("cclbh")),
+                "time": str(it.get("jysj") or ""),
+            }
+            # 主连行(用于全景表)
+            if _is_main(name):
+                prod_code = dm.rstrip("mM")
+                prod_name = name.replace("主连", "")
+                row = dict(row, product=prod_code, product_name=prod_name)
+                main_rows.append(row)
+            # 具体月份合约(期限结构)
+            m = re.match(r"^([a-zA-Z]+)(\d+)$", dm)
+            if m and _digits_ok(ex, m.group(2)):
+                prod = m.group(1)
+                by_product.setdefault((ex, prod), []).append(row)
+    main_rows.sort(key=lambda x: -x["volume"])
+    return {"main_rows": main_rows, "by_product": by_product, "updated": time.time(),
+            "source": "eastmoney-futsse"}
+
+
+def _digits_ok(ex, digits):
+    if ex == "CZCE":
+        return len(digits) == 3
+    return len(digits) in (4,)
+
+
+def futures_term(product: str, snap):
+    key = None
+    for (ex, prod) in snap["by_product"]:
+        if prod.lower() == product.lower():
+            key = (ex, prod)
+            break
+    if not key:
+        return None
+    rows = [r for r in snap["by_product"][key] if r["price"] > 0]
+    rows.sort(key=lambda r: int(re.sub(r"\D", "", r["code"])))
+    main_vol = max((r["volume"] for r in rows), default=0)
+    out = []
+    for r in rows:
+        m = re.sub(r"\D", "", r["code"])
+        if key[0] == "CZCE" and len(m) == 3:
+            m = "2" + m          # 郑商所 3 位月份 703 → 2703
+        out.append({
+            "month": m, "code": r["code"], "price": r["price"], "pct": r["pct"],
+            "volume": r["volume"], "open_interest": r["open_interest"],
+            "is_main": r["volume"] >= main_vol and main_vol > 0,
+        })
+    prod_name = rows[0]["name"] if rows else product
+    prod_name = re.sub(r"\d+$", "", prod_name)
+    return {"product": product, "exchange": key[0], "exchange_cn": key[1],
+            "product_name": prod_name, "contracts": out, "updated": snap["updated"]}
+
+
+_SINA_FUT_K = "https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20t=/InnerFuturesNewService."
+
+def futures_kline(code: str, freq: str = "day"):
+    """期货 K 线，code 形如 agm(主连)/AG2702(具体)。freq: day|1m|5m|15m|30m|60m"""
+    if freq == "day":
+        url = f"{_SINA_FUT_K}getDailyKLine?symbol={code.upper()}"
+    else:
+        url = f"{_SINA_FUT_K}getFewMinLine?symbol={code.upper()}&type={freq}"
+    r = _get(url, headers={"Referer": "https://finance.sina.com.cn"}, retries=2, timeout=10)
+    m = re.search(r"(\[.*\])", r.content.decode("utf-8", "ignore"), re.S)
+    if not m:
+        raise SourceError("期货K线为空")
+    rows = json.loads(m.group(1))
+    out = []
+    for x in rows:
+        try:
+            if "d" in x:      # 日K {d,o,h,l,c,v,p...}
+                out.append({"t": x["d"], "open": float(x["o"]), "high": float(x["h"]),
+                            "low": float(x["l"]), "close": float(x["c"]), "vol": float(x.get("v") or 0)})
+            else:             # 分钟 {d=日期时间,o,h,l,c,v}
+                out.append({"t": x["d"], "open": float(x["o"]), "high": float(x["h"]),
+                            "low": float(x["l"]), "close": float(x["c"]), "vol": float(x.get("v") or 0)})
+        except (KeyError, ValueError):
+            continue
+    return out
+
+
+def futures_product_kline(product: str, snap, freq="day"):
+    """按品种代码取主力连续 K 线(agm -> AG0)。"""
+    for (ex, prod) in snap["by_product"]:
+        if prod.lower() == product.lower():
+            return futures_kline(prod.upper() + "0", freq)
+    return futures_kline(product.upper() + "0", freq)
+
+
+#  个股K线/分时
+
+def kline_tencent(symbol: str, freq: str, count: int = 160):
+    """腾讯 K 线(前复权)。freq: day|week|month。symbol: sh600519"""
+    url = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={symbol},{freq},,,{count},qfq"
+    r = _get(url, headers={"Referer": "https://gu.qq.com/"}, retries=2, timeout=10)
+    d = r.json().get("data", {}).get(symbol, {})
+    rows = d.get(f"qfq{freq}") or d.get(freq) or []
+    out = []
+    for x in rows:
+        try:
+            out.append({"t": x[0], "open": float(x[1]), "close": float(x[2]),
+                        "high": float(x[3]), "low": float(x[4]), "vol": float(x[5])})
+        except (ValueError, IndexError, TypeError):
+            continue
+    return out
+
+
+def kline_em(symbol: str, freq: str, count: int = 160):
+    """东财 K 线。symbol: sh600519"""
+    secid = ("1." + symbol[2:]) if symbol.startswith("sh") else ("0." + symbol[2:])
+    klt = {"day": 101, "week": 102, "month": 103}[freq]
+    url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get?"
+           f"secid={secid}&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&"
+           f"klt={klt}&fqt=1&lmt={count}&end=20500101")
+    r = _get(url, headers={"Referer": "https://quote.eastmoney.com/"}, retries=2, timeout=10)
+    kl = ((r.json().get("data") or {}).get("klines")) or []
+    out = []
+    for x in kl:
+        f = x.split(",")
+        try:
+            out.append({"t": f[0], "open": float(f[1]), "close": float(f[2]),
+                        "high": float(f[3]), "low": float(f[4]), "vol": float(f[5])})
+        except (ValueError, IndexError):
+            continue
+    return out
+
+
+def kline_sina(symbol: str, count: int = 200):
+    """新浪日K(不复权)，兜底。"""
+    url = ("https://quotes.sina.cn/cn/api/jsonp_v2.php/var%20t=/CN_MarketDataService.getKLineData?"
+           f"symbol={symbol}&scale=240&ma=no&datalen={count}")
+    r = _get(url, retries=2, timeout=10)
+    m = re.search(r"(\[.*\])", r.text, re.S)
+    if not m:
+        raise SourceError("新浪K线为空")
+    rows = json.loads(m.group(1))
+    return [{"t": x["day"], "open": float(x["open"]), "close": float(x["close"]),
+             "high": float(x["high"]), "low": float(x["low"]), "vol": float(x["volume"])}
+            for x in rows if x.get("day")]
+
+
+def minute_tencent(symbol: str):
+    """腾讯分时。symbol: sh600519。返回 {points:[{t,price,vol,amount}], prev_close, name}"""
+    r = _get(f"https://web.ifzq.gtimg.cn/appstock/app/minute/query?code={symbol}", retries=2, timeout=10)
+    node = (r.json().get("data") or {}).get(symbol) or {}
+    dat = (node.get("data") or {}).get("data") or []
+    qt = node.get("qt", {}).get(symbol)
+    fields = None
+    if isinstance(qt, list) and qt:
+        fields = qt                       # 腾讯已拆分好的字段列表
+    elif isinstance(qt, str) and "~" in qt:
+        fields = qt.split("~")
+    prev_close, name = 0.0, symbol
+    if fields and len(fields) > 6:
+        try:
+            prev_close = float(fields[4] or 0)
+        except (ValueError, TypeError):
+            prev_close = 0.0
+        name = str(fields[1])
+    points = []
+    for line in dat:
+        f = line.split(" ")
+        if len(f) < 4:
+            continue
+        try:
+            points.append({"t": f[0], "price": float(f[1]), "vol": float(f[2]), "amount": float(f[3])})
+        except ValueError:
+            continue
+    if not points:
+        raise SourceError("分时为空")
+    return {"points": points, "prev_close": prev_close, "name": name}
+
+
+def minute_em(symbol: str):
+    """东财分时兜底。"""
+    secid = ("1." + symbol[2:]) if symbol.startswith("sh") else ("0." + symbol[2:])
+    url = ("https://push2his.eastmoney.com/api/qt/stock/trends2/get?"
+           f"secid={secid}&fields1=f1,f2,f3&fields2=f51,f53,f56,f58&iscr=0&ndays=1")
+    r = _get(url, headers={"Referer": "https://quote.eastmoney.com/"}, retries=2, timeout=10)
+    d = r.json().get("data") or {}
+    points = []
+    for line in d.get("trends") or []:
+        f = line.split(",")
+        if len(f) < 4:
+            continue
+        try:
+            points.append({"t": f[0][-5:], "price": float(f[1]), "vol": float(f[2]), "amount": 0.0})
+        except ValueError:
+            continue
+    if not points:
+        raise SourceError("东财分时为空")
+    return {"points": points, "prev_close": float(d.get("preClose") or 0),
+            "name": d.get("name") or symbol}
+
+
+#  资讯
+
+def sina_news(limit: int = 50):
+    r = _get(f"https://zhibo.sina.com.cn/api/zhibo/feed?page=1&page_size={limit}"
+             "&zhibo_id=152&tag_id=0", retries=2, timeout=10)
+    items = (((r.json().get("result") or {}).get("data") or {}).get("feed") or {}).get("list") or []
+    out = []
+    for it in items:
+        text = re.sub(r"<[^>]+>", "", it.get("rich_text") or "").strip()
+        if not text:
+            continue
+        out.append({"id": it.get("id"), "time": it.get("create_time", "")[-8:][:5],
+                    "text": text, "ts": it.get("create_time", "")})
+    out.sort(key=lambda x: x["ts"], reverse=True)
+    return out
+
+
+#  搜索
+
+def search(query: str):
+    r = _get(f"https://proxy.finance.qq.com/ifzqgtimg/appstock/smartbox/search/get?q={query}",
+             retries=1, timeout=8)
+    stocks = ((r.json().get("data") or {}).get("stock")) or []
+    out = []
+    for s in stocks[:8]:
+        mkt, code, name = s[0], s[1], s[2]
+        if mkt not in ("sh", "sz", "bj"):
+            continue
+        out.append({"symbol": mkt + code, "code": code, "market": mkt, "name": name})
+    return out
+
+
+#  演示数据
+
+_DEMO_BASE = {
+    "sh000001": ("上证指数", 3634.31), "sz399001": ("深证成指", 10759.14),
+    "sz399006": ("创业板指", 2348.5), "sh000688": ("科创50", 1085.2),
+    "sh000300": ("沪深300", 4236.7), "sh000905": ("中证500", 6058.3),
+    "sh000852": ("中证1000", 6180.9),
+    "sh600519": ("贵州茅台", 1536.9), "sz300750": ("宁德时代", 268.5),
+    "sz300308": ("中际旭创", 158.7), "sz002594": ("比亚迪", 352.1),
+    "sh601899": ("紫金矿业", 21.5), "sh600036": ("招商银行", 43.6),
+    "sh601318": ("中国平安", 58.9), "sz000858": ("五粮液", 132.4),
+    "sz002475": ("立讯精密", 42.8), "sz300059": ("东方财富", 24.6),
+    "sh600900": ("长江电力", 30.2), "sh601127": ("赛力斯", 45.4),
+}
+_FUT_DEMO = [
+    ("SHFE", "上期所", "螺纹钢", "rbm", 2937.0), ("SHFE", "上期所", "沪银", "agm", 10059.0),
+    ("SHFE", "上期所", "沪铜", "cums", 78500.0), ("SHFE", "上期所", "沪金", "aum", 615.6),
+    ("DCE", "大商所", "铁矿石", "im", 812.5), ("DCE", "大商所", "豆粕", "mm", 2968.0),
+    ("DCE", "大商所", "棕榈油", "pm", 9020.0), ("CZCE", "郑商所", "甲醇", "MA", 2970.0),
+    ("CZCE", "郑商所", "纯碱", "SA", 968.0), ("CZCE", "郑商所", "白糖", "SR", 5620.0),
+    ("INE", "能源中心", "原油", "SC", 541.9), ("GFEX", "广期所", "碳酸锂", "LC", 81780.0),
+    ("CFFEX", "中金所", "沪深300股指", "IF", 3903.2), ("CFFEX", "中金所", "中证1000股指", "IM", 6158.4),
+]
+
+
+def demo_indices():
+    out = {}
+    for code, (name, base) in _DEMO_BASE.items():
+        if code[2] == "0" and code[2:6].startswith("00"):
+            pass
+        pct = round(((hash(code + str(int(time.time() // 30))) % 200) - 100) / 100.0, 2)
+        price = round(base * (1 + pct / 100.0), 2)
+        out[code] = {"code": code[2:], "market": code[:2], "name": name, "price": price,
+                     "pct": pct, "change": round(price - base, 2), "amount": base * 1e6,
+                     "demo": True, "time": datetime.now().strftime("%Y%m%d%H%M%S")}
+    return out
+
+
+def demo_futures():
+    rows = []
+    for ex, ex_cn, name, code, base in _FUT_DEMO:
+        pct = round(((hash(code + str(int(time.time() // 30))) % 160) - 80) / 100.0, 2)
+        price = round(base * (1 + pct / 100.0), 2)
+        rows.append({"code": code.lower() if ex != "CZCE" else code, "name": name + "主连",
+                     "exchange": ex, "exchange_cn": ex_cn, "product": code.lower()[:2] if ex != "CZCE" else code[:2],
+                     "product_name": name, "price": price, "prev_settle": base,
+                     "change": round(price - base, 2), "pct": pct,
+                     "open": price, "high": round(price * 1.01, 2), "low": round(price * 0.99, 2),
+                     "volume": 123456.0, "amount": 1e9, "open_interest": 654321.0,
+                     "oi_change": 1234.0, "time": "090000", "demo": True})
+    return {"main_rows": rows, "by_product": {}, "updated": time.time(), "source": "demo"}
+
+
+# ------------------------------------------------------------- 申万行业估值
+
+_LGL_OVERVIEW = "https://legulegu.com/stockdata/sw-industry-overview"
+_SWS_TREND = ("https://www.swsresearch.com/institute-sw/api/index_publish/trend/"
+              "?swindexcode={code}&period=DAY&count=500")
+_VAL_PAIR_RE = re.compile(
+    r'<span class="value">([\d.]+)</span>\s*'
+    r'<span class="quantile ([a-zA-Z]+Quantile)"[^>]*>([\d.]+)%<')
+_VAL_LABELS = {"peQuantile": "pe", "peTtmQuantile": "pe_ttm",
+               "pbQuantile": "pb", "gxlQuantile": "gxl"}
+
+
+def _sw_trend_change(code: str):
+    """申万官网日K → 近一月/近一年涨跌幅(%)。SSL 链偶发异常，verify=False + 重试。"""
+    import urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    last = None
+    for i in range(3):
+        try:
+            r = _session().get(_SWS_TREND.format(code=code), timeout=20, verify=False,
+                               headers={"Referer": "https://www.swsresearch.com/"})
+            if r.status_code != 200:
+                last = SourceError(f"HTTP {r.status_code}")
+            else:
+                data = r.json().get("data") or []
+                closes = [float(x["closeindex"]) for x in data if x.get("closeindex")]
+                if len(closes) < 25:
+                    last = SourceError("trend 数据不足")
+                else:
+                    last_c = closes[-1]
+                    c_1m = closes[max(0, len(closes) - 22)]
+                    c_1y = closes[max(0, len(closes) - 246)]
+                    return {"chg_1m": round((last_c / c_1m - 1) * 100, 2),
+                            "chg_1y": round((last_c / c_1y - 1) * 100, 2),
+                            "last_date": data[-1].get("bargaindate", "")}
+        except Exception as e:  # noqa: BLE001
+            last = e
+        time.sleep(0.4 * (i + 1))
+    return None
+
+
+def sw_valuation():
+    """申万一级行业估值：乐咕页卡(PE/PE-TTM/PB/股息率 + 历史分位) + 申万官网行情算区间涨幅。"""
+    r = _get(_LGL_OVERVIEW, timeout=20, retries=2)
+    html = r.text
+    ids = [(m.group(1), m.start()) for m in re.finditer(r'id="(\d{6})\.SI"', html)]
+    rows = []
+    for k, (code, pos) in enumerate(ids):
+        seg = html[pos: ids[k + 1][1] if k + 1 < len(ids) else pos + 9000]
+        nm = re.search(r'lg-industries-item-number">([^<]+)</div>', seg)
+        if not nm:
+            continue
+        name_full = nm.group(1).strip()
+        m2 = re.match(r"(.+?)\((\d+)\)$", name_full)
+        name, cnt = (m2.group(1), int(m2.group(2))) if m2 else (name_full, 0)
+        row = {"code": code, "name": name, "count": cnt}
+        for val, label, q in _VAL_PAIR_RE.findall(seg):
+            key = _VAL_LABELS.get(label)
+            if key:
+                row[key] = float(val)
+                row[key + "_q"] = float(q)
+        rows.append(row)
+
+    for row in rows:
+        chg = _sw_trend_change(row["code"])
+        if chg:
+            row.update(chg)
+        else:
+            row["chg_1m"] = None
+            row["chg_1y"] = None
+    rows.sort(key=lambda x: (-(x.get("chg_1m") if x.get("chg_1m") is not None else -999)))
+    ok = sum(1 for r0 in rows if r0.get("chg_1m") is not None)
+    if not rows:
+        raise SourceError("申万估值页解析为空")
+    return {"rows": rows, "updated": time.time(),
+            "chg_ok": ok,
+            "source": "legulegu(PE/PB分位) + swsresearch(涨幅)",
+            "last_date": next((r0.get("last_date") for r0 in rows if r0.get("last_date")), "")}

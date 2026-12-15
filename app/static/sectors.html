@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>板块行业 · 金融终端</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23131722'/><path d='M20 62 L38 44 L52 56 L80 30' stroke='%23f0b90b' stroke-width='9' fill='none' stroke-linecap='round'/></svg>">
+<script src="/static/lib/echarts.min.js"></script>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+#hd .sub { color: var(--txt-dim); font-size: 11px; }
+
+/* ---------- 主布局 ---------- */
+#main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+.panel-hd { gap: 10px; }
+
+#summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; flex: none; }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; }
+.card .l { color: var(--txt-dim); font-size: 10.5px; letter-spacing: 1px; }
+.card .v { font-size: 16px; font-weight: 700; font-family: var(--mono); margin-top: 1px; }
+.card .s { color: var(--txt-dim); font-size: 10.5px; margin-top: 1px; }
+
+#mapPanel { flex: 1 1 55%; min-height: 200px; }
+#mapChart { flex: 1; min-height: 0; }
+
+#tblPanel { flex: 1 1 45%; }
+#toolbar { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 12px 0; }
+#toolbar .seg { display: flex; gap: 4px; }
+#toolbar button {
+  background: var(--bg3); border: 1px solid var(--line); color: var(--txt-dim);
+  border-radius: 5px; padding: 3px 12px; font-size: 11px; cursor: pointer;
+}
+#toolbar button.on { color: var(--gold); border-color: var(--gold); }
+#kw {
+  height: 26px; margin-left: auto; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px;
+  color: var(--txt-bright); padding: 0 10px; font-size: 11.5px; outline: none; width: 180px;
+}
+#kw:focus { border-color: #3d5a80; }
+#tblWrap { flex: 1; overflow-y: auto; margin: 6px 0 8px; }
+table.tk { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+table.tk th {
+  text-align: right; color: var(--txt-dim); font-weight: 400; font-size: 10.5px;
+  padding: 6px 14px; position: sticky; top: 0; background: var(--bg2); white-space: nowrap;
+  border-bottom: 1px solid var(--line); cursor: pointer; user-select: none;
+}
+table.tk th:hover { color: var(--txt-bright); }
+table.tk th.l, table.tk td.l { text-align: left; }
+table.tk td { padding: 5.5px 14px; border-bottom: 1px solid rgba(31,39,53,.5); white-space: nowrap; text-align: right; }
+table.tk td.nm b { color: var(--txt-bright); margin-right: 6px; }
+table.tk td.nm span { color: var(--txt-dim); font-size: 10.5px; }
+.empty { color: var(--txt-dim); text-align: center; padding: 18px 0; }
+</style>
+</head>
+<body>
+
+<header id="hd">
+  <div class="brand">
+    <svg viewBox="0 0 100 100" width="26" height="26"><rect width="100" height="100" rx="18" fill="#1c2330"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#FF9933" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t">
+      <b>金融终端</b><span>FIN·TERMINAL</span>
+    </div>
+  </div>
+  <span class="page-tag">板块行业</span>
+  <span class="sub" id="updTxt">加载中…</span>
+  <nav class="top-status">
+    <a href="/" class="badge">金融终端</a>
+    <a href="/futures" class="badge">期货专题</a>
+    <a href="/review" class="badge">复盘日报</a>
+    <a href="/sectors" class="badge on">板块行业</a>
+    <a href="/valuation" class="badge">行业估值</a>
+    <span class="clock" id="clock">--:--:--</span>
+  </nav>
+</header>
+
+<div id="main">
+  <div id="summary">
+    <div class="card"><div class="l">红盘板块</div><div class="v up" id="sUp">—</div><div class="s" id="sUpX"></div></div>
+    <div class="card"><div class="l">绿盘板块</div><div class="v down" id="sDown">—</div><div class="s" id="sDownX"></div></div>
+    <div class="card"><div class="l">板块均涨跌</div><div class="v" id="sAvg">—</div></div>
+    <div class="card"><div class="l">最强板块</div><div class="v" id="sTop">—</div><div class="s" id="sTopX"></div></div>
+    <div class="card"><div class="l">最弱板块</div><div class="v" id="sBot">—</div><div class="s" id="sBotX"></div></div>
+    <div class="card"><div class="l">板块成交合计</div><div class="v" id="sAmt">—</div></div>
+  </div>
+
+  <div class="panel" id="mapPanel">
+    <div class="panel-hd"><span class="panel-t"><i>▍</i>板块热力图</span><span class="panel-sub" id="mapSub">面积=成交额 · 颜色=涨跌幅</span></div>
+    <div id="mapChart"></div>
+  </div>
+
+  <div class="panel" id="tblPanel">
+    <div class="panel-hd">
+      <span class="panel-t"><i>▍</i><span id="tblTitle">行业板块</span></span>
+      <span class="panel-sub" id="tblCnt"></span>
+    </div>
+    <div id="toolbar">
+      <div class="seg" id="kindSeg">
+        <button data-k="industry" class="on">行业</button>
+        <button data-k="concept">概念</button>
+      </div>
+      <div class="seg" id="sortSeg">
+        <button data-k="pct" class="on">按涨跌</button>
+        <button data-k="amount">按成交</button>
+        <button data-k="net_inflow">按净流入</button>
+      </div>
+      <input id="kw" type="text" autocomplete="off" placeholder="搜索板块 / 领涨股…">
+    </div>
+    <div id="tblWrap"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const cls = (p) => p > 0 ? "up" : p < 0 ? "down" : "flat";
+const pctStr = (p) => p == null ? "—" : (p > 0 ? "+" : "") + p.toFixed(2) + "%";
+function fmtAmt(a) {
+  if (a == null) return "—";
+  if (a >= 1e12) return (a / 1e12).toFixed(2) + "万亿";
+  if (a >= 1e8) return (a / 1e8).toFixed(0) + "亿";
+  if (a >= 1e4) return (a / 1e4).toFixed(1) + "万";
+  return String(Math.round(a));
+}
+function fmtInflow(a) {
+  if (a == null) return "—";
+  if (Math.abs(a) >= 1e8) return (a / 1e8).toFixed(2) + "亿";
+  if (Math.abs(a) >= 1e4) return (a / 1e4).toFixed(1) + "万";
+  return String(Math.round(a));
+}
+async function api(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status + " " + url);
+  return r.json();
+}
+
+const S = { kind: "industry", sort: "pct", kw: "", rows: [] };
+let ech = null;
+const heatColor = (p) => {
+  const x = Math.min(1, Math.abs(p) / 4);
+  return p >= 0 ? `rgba(255,${Math.round(51 + 100 * (1 - x))},${Math.round(102 + 80 * (1 - x))},.92)`
+                : `rgba(${Math.round(12 + 40 * (1 - x))},204,153,.9)`;
+};
+
+/* ---------- 汇总 ---------- */
+function renderSummary() {
+  const rows = S.rows.filter((r) => r.pct != null);
+  if (!rows.length) return;
+  const up = rows.filter((r) => r.pct > 0), down = rows.filter((r) => r.pct < 0);
+  const sorted = [...rows].sort((a, b) => b.pct - a.pct);
+  const top = sorted[0], bot = sorted[sorted.length - 1];
+  const avg = rows.reduce((s, r) => s + r.pct, 0) / rows.length;
+  const amt = rows.reduce((s, r) => s + (r.amount || 0), 0);
+  $("sUp").textContent = up.length;
+  $("sUpX").textContent = "占比 " + (up.length / rows.length * 100).toFixed(0) + "%";
+  $("sDown").textContent = down.length;
+  $("sDownX").textContent = "占比 " + (down.length / rows.length * 100).toFixed(0) + "%";
+  $("sAvg").className = "v " + cls(avg);
+  $("sAvg").textContent = pctStr(avg);
+  $("sTop").textContent = top.name;
+  $("sTop").className = "v up";
+  $("sTopX").textContent = pctStr(top.pct) + " · 领涨 " + (top.leader_name || "—");
+  $("sBot").textContent = bot.name;
+  $("sBot").className = "v down";
+  $("sBotX").textContent = pctStr(bot.pct) + " · 领涨 " + (bot.leader_name || "—");
+  $("sAmt").textContent = fmtAmt(amt);
+}
+
+/* ---------- 热力图 ---------- */
+function renderMap() {
+  if (!ech) ech = echarts.init($("mapChart"));
+  const data = S.rows.filter((r) => r.amount > 0).map((r) => ({
+    name: r.name,
+    value: r.amount,
+    pct: r.pct,
+    leader: r.leader_name,
+    leaderPct: r.leader_pct,
+    itemStyle: { color: heatColor(r.pct) },
+  }));
+  ech.setOption({
+    animation: false,
+    tooltip: {
+      backgroundColor: "#161c26", borderColor: "#2a3547", textStyle: { color: "#c8d3e0", fontSize: 11 },
+      formatter: (p) => `<b>${p.name}</b><br>涨跌幅 <b>${pctStr(p.data.pct)}</b><br>成交额 ${fmtAmt(p.data.value)}` +
+        (p.data.leader ? `<br>领涨股 ${p.data.leader} ${pctStr(p.data.leaderPct)}` : ""),
+    },
+    series: [{
+      type: "treemap",
+      data,
+      roam: false, nodeClick: false, breadcrumb: { show: false },
+      top: 8, left: 8, right: 8, bottom: 8,
+      label: { show: true, fontSize: 10.5, color: "#eef4fb", fontFamily: "sans-serif",
+        formatter: (p) => `${p.name}\n${pctStr(p.data.pct)}`, lineHeight: 14 },
+      upperLabel: { show: false },
+      itemStyle: { borderColor: "#0a0d12", borderWidth: 1, gapWidth: 1 },
+    }],
+  }, true);
+}
+
+/* ---------- 表格 ---------- */
+function visibleRows() {
+  let rows = [...S.rows];
+  if (S.kw) {
+    const k = S.kw.toLowerCase();
+    rows = rows.filter((r) => r.name.toLowerCase().includes(k) || (r.leader_name || "").toLowerCase().includes(k) || (r.leader_code || "").includes(k));
+  }
+  rows.sort((a, b) => (b[S.sort] || 0) - (a[S.sort] || 0));
+  return rows;
+}
+
+function renderTable() {
+  const rows = visibleRows();
+  $("tblCnt").textContent = rows.length + " 个板块";
+  const hasInflow = rows.some((r) => r.net_inflow != null);
+  const hasUD = rows.some((r) => r.up != null);
+  const hasCnt = rows.some((r) => r.count != null);
+  $("tblWrap").innerHTML = `<table class="tk"><thead><tr>
+      <th class="l" style="cursor:default;width:34px">#</th>
+      <th class="l" data-k="name" style="text-align:left">板块</th>
+      <th data-k="pct">涨跌幅</th>
+      ${hasUD ? '<th class="l" style="cursor:default">上涨/下跌</th>' : (hasCnt ? '<th class="l" style="cursor:default">家数</th>' : "")}
+      <th data-k="amount">成交额</th>
+      ${hasInflow ? '<th data-k="net_inflow">主力净流入</th>' : ""}
+      <th class="l" style="cursor:default">领涨股</th>
+    </tr></thead><tbody>` +
+    (rows.map((r, i) => `<tr>
+      <td class="l num" style="color:var(--txt-dim)">${i + 1}</td>
+      <td class="l nm"><b>${r.name}</b></td>
+      <td class="${cls(r.pct)}">${pctStr(r.pct)}</td>
+      ${hasUD ? `<td class="l"><span class="up">${r.up ?? "—"}</span> / <span class="down">${r.down ?? "—"}</span></td>` : (hasCnt ? `<td class="l">${r.count ?? "—"}</td>` : "")}
+      <td class="num">${fmtAmt(r.amount)}</td>
+      ${hasInflow ? `<td class="num ${cls(r.net_inflow)}">${fmtInflow(r.net_inflow)}</td>` : ""}
+      <td class="l"><b>${r.leader_name || "—"}</b> <span class="${cls(r.leader_pct)}">${pctStr(r.leader_pct)}</span></td>
+    </tr>`).join("") || '<tr><td colspan="7" class="empty">无匹配板块</td></tr>') +
+    `</tbody></table>`;
+  document.querySelectorAll("#tblWrap th[data-k]").forEach((th) => {
+    th.onclick = () => { S.sort = th.dataset.k === "name" ? "pct" : th.dataset.k; syncSortSeg(); renderTable(); };
+  });
+}
+
+function syncSortSeg() {
+  document.querySelectorAll("#sortSeg button").forEach((b) => b.classList.toggle("on", b.dataset.k === S.sort));
+}
+
+/* ---------- 事件 ---------- */
+document.querySelectorAll("#kindSeg button").forEach((b) => {
+  b.onclick = () => {
+    S.kind = b.dataset.k;
+    document.querySelectorAll("#kindSeg button").forEach((x) => x.classList.toggle("on", x === b));
+    $("tblTitle").textContent = S.kind === "industry" ? "行业板块" : "概念板块";
+    load();
+  };
+});
+document.querySelectorAll("#sortSeg button").forEach((b) => {
+  b.onclick = () => { S.sort = b.dataset.k; syncSortSeg(); renderTable(); };
+});
+$("kw").oninput = (e) => { S.kw = e.target.value.trim(); renderTable(); };
+window.onresize = () => ech && ech.resize();
+
+async function load() {
+  try {
+    const d = await api("/api/sectors?kind=" + S.kind);
+    S.rows = d.rows || [];
+    $("updTxt").textContent = (S.kind === "industry" ? "行业" : "概念") + " " + S.rows.length + " 个 · " +
+      (d.source === "eastmoney-board" ? "东财" : d.source || "") + " · " +
+      new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    renderSummary();
+    renderMap();
+    renderTable();
+  } catch (e) {
+    $("updTxt").textContent = "板块数据加载失败：" + e.message;
+  }
+}
+load();
+setInterval(load, 10000);
+setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false }); }, 1000);
+</script>
+</body>
+</html>

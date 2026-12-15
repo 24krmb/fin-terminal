@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>期货专题 · 金融终端</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23131722'/><path d='M20 62 L38 44 L52 56 L80 30' stroke='%23f0b90b' stroke-width='9' fill='none' stroke-linecap='round'/></svg>">
+<script src="/static/lib/echarts.min.js"></script>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+#hd .sub { color: var(--txt-dim); font-size: 11px; }
+
+/* ---------- 主布局 ---------- */
+#main { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px 1fr; gap: 6px; padding: 6px; }
+
+/* 左侧品种列表 */
+#left { min-width: 0; }
+#futSearch {
+  width: 100%; height: 28px; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px;
+  color: var(--txt-bright); padding: 0 10px; font-size: 12px; outline: none; margin: 8px 10px 0; width: calc(100% - 20px);
+}
+#futSearch:focus { border-color: #3d5a80; }
+#exTabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 10px 4px; }
+#exTabs button {
+  background: var(--bg3); border: 1px solid var(--line); color: var(--txt-dim);
+  border-radius: 5px; padding: 3px 10px; font-size: 11px; cursor: pointer;
+}
+#exTabs button.on { color: var(--gold); border-color: var(--gold); }
+#prodList { flex: 1; overflow-y: auto; margin: 4px 0 8px; }
+#prodList table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+#prodList th { text-align: left; color: var(--txt-dim); font-weight: 400; font-size: 10px; padding: 5px 12px; position: sticky; top: 0; background: var(--bg2); }
+#prodList td { padding: 5px 12px; cursor: pointer; white-space: nowrap; }
+#prodList tr:hover td { background: var(--bg3); }
+#prodList tr.sel td { background: #1a2130; }
+#prodList td.nm b { color: var(--txt-bright); margin-right: 6px; }
+#prodList td.nm span { color: var(--txt-dim); font-family: var(--mono); font-size: 10px; }
+
+/* 右侧 */
+#right { min-width: 0; }
+#quoteBar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding: 10px 12px 4px; flex: none; }
+.qc { background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+.qc .l { color: var(--txt-dim); font-size: 10px; letter-spacing: 1px; }
+.qc .v { font-size: 15px; font-weight: 700; font-family: var(--mono); margin-top: 1px; }
+.qc .v.big { font-size: 20px; }
+.qc .s { font-size: 10.5px; font-family: var(--mono); color: var(--txt-dim); }
+#tabs { display: flex; gap: 4px; padding: 6px 12px; flex: none; flex-wrap: wrap; }
+#tabs button {
+  background: var(--bg3); border: 1px solid var(--line); color: var(--txt-dim);
+  border-radius: 5px; padding: 4px 14px; font-size: 11.5px; cursor: pointer;
+}
+#tabs button.on { color: var(--gold); border-color: var(--gold); font-weight: 700; }
+#chartWrap { flex: 1; min-height: 0; position: relative; }
+#chart { position: absolute; inset: 8px 12px 10px; }
+#chartMsg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--txt-dim); font-size: 12px; background: var(--bg2); }
+</style>
+</head>
+<body>
+
+<header id="hd">
+  <div class="brand">
+    <svg viewBox="0 0 100 100" width="26" height="26"><rect width="100" height="100" rx="18" fill="#1c2330"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#FF9933" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t">
+      <b>金融终端</b><span>FIN·TERMINAL</span>
+    </div>
+  </div>
+  <span class="page-tag">期货专题</span>
+  <span class="sub" id="updTxt">加载中…</span>
+  <nav class="top-status">
+    <a href="/" class="badge">金融终端</a>
+    <a href="/futures" class="badge on">期货专题</a>
+    <a href="/review" class="badge">复盘日报</a>
+    <a href="/sectors" class="badge">板块行业</a>
+    <a href="/valuation" class="badge">行业估值</a>
+    <span class="clock" id="clock">--:--:--</span>
+  </nav>
+</header>
+
+<div id="main">
+  <div class="panel" id="left">
+    <div class="panel-hd"><span class="panel-t"><i>▍</i>品种列表</span><span class="panel-sub" id="prodCnt"></span></div>
+    <input id="futSearch" type="text" autocomplete="off" placeholder="搜索品种：螺纹 / 螺 / RB…">
+    <div id="exTabs"></div>
+    <div id="prodList"></div>
+  </div>
+
+  <div class="panel" id="right">
+    <div class="panel-hd"><span class="panel-t" id="prodTitle">选择左侧品种</span><span class="panel-sub" id="prodSub"></span></div>
+    <div id="quoteBar">
+      <div class="qc"><div class="l">现价</div><div class="v big" id="qPrice">—</div><div class="s" id="qChg">—</div></div>
+      <div class="qc"><div class="l">涨跌幅</div><div class="v" id="qPct">—</div></div>
+      <div class="qc"><div class="l">成交量</div><div class="v num" id="qVol">—</div></div>
+      <div class="qc"><div class="l">持仓量</div><div class="v num" id="qOi">—</div></div>
+      <div class="qc"><div class="l">持仓变化</div><div class="v num" id="qOiChg">—</div></div>
+      <div class="qc"><div class="l">成交额</div><div class="v num" id="qAmt">—</div></div>
+    </div>
+    <div id="tabs"></div>
+    <div id="chartWrap">
+      <div id="chart"></div>
+      <div id="chartMsg" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const cls = (p) => p > 0 ? "up" : p < 0 ? "down" : "flat";
+const pctStr = (p) => p == null ? "—" : (p > 0 ? "+" : "") + p.toFixed(2) + "%";
+const fmtP = (p) => p == null ? "—" : p.toFixed(2);
+function fmtAmt(a) {
+  if (a == null) return "—";
+  if (a >= 1e12) return (a / 1e12).toFixed(2) + "万亿";
+  if (a >= 1e8) return (a / 1e8).toFixed(0) + "亿";
+  if (a >= 1e4) return (a / 1e4).toFixed(1) + "万";
+  return String(Math.round(a));
+}
+function fmtVol(v) {
+  if (v == null) return "—";
+  if (v >= 1e6) return (v / 1e4).toFixed(1) + "万手";
+  if (v >= 1e4) return (v / 1e4).toFixed(2) + "万手";
+  return v + "手";
+}
+async function api(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status + " " + url);
+  return r.json();
+}
+
+const EX_NAME = { ALL: "全部", SHFE: "上期所", DCE: "大商所", CZCE: "郑商所", INE: "能源", GFEX: "广期", CFFEX: "中金所" };
+const CHART_TABS = [["term", "期限结构"], ["day", "日K"], ["60m", "60分钟"], ["30m", "30分钟"], ["15m", "15分钟"], ["5m", "5分钟"], ["1m", "1分钟"]];
+const AXIS = { axisLine: { lineStyle: { color: "#2a3547" } }, axisLabel: { color: "#7d8b9e", fontSize: 10 }, splitLine: { lineStyle: { color: "rgba(42,53,71,.4)" } } };
+
+const S = { rows: [], ex: "ALL", kw: "", sel: null, tab: "term", refreshTimer: null };
+let ech = null;
+
+function draw() { if (ech) ech.resize(); }
+
+/* ---------- 品种列表 ---------- */
+function renderExTabs() {
+  const counts = { ALL: S.rows.length };
+  for (const r of S.rows) counts[r.exchange] = (counts[r.exchange] || 0) + 1;
+  $("exTabs").innerHTML = Object.keys(EX_NAME)
+    .filter((k) => k === "ALL" || counts[k])
+    .map((k) => `<button data-k="${k}" class="${S.ex === k ? "on" : ""}">${EX_NAME[k]} ${counts[k] || 0}</button>`).join("");
+  $("exTabs").querySelectorAll("button").forEach((b) => b.onclick = () => { S.ex = b.dataset.k; renderExTabs(); renderList(); });
+}
+
+function renderList() {
+  const kw = S.kw.toLowerCase();
+  const rows = S.rows.filter((r) => (S.ex === "ALL" || r.exchange === S.ex) &&
+    (!kw || r.product_name.toLowerCase().includes(kw) || r.code.toLowerCase().includes(kw) || (r.product || "").toLowerCase().includes(kw)));
+  $("prodCnt").textContent = rows.length + " 个品种";
+  $("prodList").innerHTML = `<table><tr><th>品种</th><th>现价</th><th>涨跌幅</th></tr><tbody>` +
+    (rows.map((r) => `<tr data-p="${r.product}" data-n="${r.product_name}" class="${S.sel && S.sel.product === r.product ? "sel" : ""}">
+      <td class="nm"><b>${r.product_name}</b><span>${r.code.toUpperCase()}</span></td>
+      <td class="num ${cls(r.pct)}">${fmtP(r.price)}</td>
+      <td class="num ${cls(r.pct)}">${pctStr(r.pct)}</td></tr>`).join("") || '<tr><td colspan="3" style="color:var(--txt-dim);padding:16px 12px">无匹配品种</td></tr>') +
+    `</tbody></table>`;
+  $("prodList").querySelectorAll("tr[data-p]").forEach((tr) => {
+    tr.onclick = () => selectProd(tr.dataset.p, tr.dataset.n);
+  });
+}
+
+function renderTabs() {
+  $("tabs").innerHTML = CHART_TABS.map(([k, n]) => `<button data-k="${k}" class="${S.tab === k ? "on" : ""}">${n}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { S.tab = b.dataset.k; renderTabs(); loadChart(); });
+}
+
+/* ---------- 选中品种 ---------- */
+function selectProd(p, name) {
+  S.sel = S.rows.find((r) => r.product === p && r.product_name === name) || { product: p, product_name: name };
+  renderQuote();
+  renderList();
+  loadChart();
+  if (S.refreshTimer) clearInterval(S.refreshTimer);
+  S.refreshTimer = setInterval(renderQuote, 5000);
+}
+
+function renderQuote() {
+  if (!S.sel) return;
+  const r = S.rows.find((x) => x.product === S.sel.product && x.product_name === S.sel.product_name);
+  if (!r) return;
+  const k = cls(r.pct);
+  $("prodTitle").textContent = r.product_name + " · " + (EX_NAME[r.exchange] || r.exchange);
+  $("prodSub").textContent = r.code.toUpperCase() + " 主连";
+  $("qPrice").className = "v big " + k;
+  $("qPrice").textContent = fmtP(r.price);
+  $("qChg").textContent = signed(r.change) + " · " + pctStr(r.pct);
+  $("qChg").className = "s " + k;
+  $("qPct").className = "v " + k;
+  $("qPct").textContent = pctStr(r.pct);
+  $("qVol").textContent = fmtVol(r.volume);
+  $("qOi").textContent = fmtVol(r.open_interest);
+  $("qOiChg").className = "v num " + cls(r.oi_change);
+  $("qOiChg").textContent = signed(r.oi_change, 0);
+  $("qAmt").textContent = fmtAmt(r.amount);
+}
+function signed(v, d = 2) { return v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(d); }
+
+function showMsg(t) { $("chartMsg").textContent = t; $("chartMsg").style.display = "flex"; }
+function hideMsg() { $("chartMsg").style.display = "none"; }
+
+/* ---------- 图表 ---------- */
+function getChart() {
+  if (!ech) ech = echarts.init($("chart"));
+  return ech;
+}
+
+function maCalc(klines, n) {
+  const out = [];
+  for (let i = 0; i < klines.length; i++) {
+    if (i < n - 1) { out.push(null); continue; }
+    let s = 0;
+    for (let j = i - n + 1; j <= i; j++) s += klines[j].close;
+    out.push(+(s / n).toFixed(2));
+  }
+  return out;
+}
+
+function renderCandle(klines) {
+  const dates = klines.map((x) => x.t);
+  const ohlc = klines.map((x) => [x.open, x.close, x.low, x.high]);
+  const vols = klines.map((x) => x.vol);
+  const MAs = [5, 10, 20].map((n) => ({ n, data: maCalc(klines, n) }));
+  const maColors = { 5: "#FF9933", 10: "#5b9bd5", 20: "#b56fd6" };
+  getChart().setOption({
+    animation: false,
+    axisPointer: { link: [{ xAxisIndex: "all" }] },
+    tooltip: {
+      trigger: "axis", backgroundColor: "#161c26", borderColor: "#2a3547",
+      textStyle: { color: "#c8d3e0", fontSize: 11 },
+    },
+    legend: {
+      top: 0, right: 8, itemWidth: 12, textStyle: { color: "#7d8b9e", fontSize: 10 },
+      data: MAs.map((m) => "MA" + m.n).concat(["成交量"]),
+    },
+    grid: [
+      { left: 8, right: 56, top: 24, height: "56%" },
+      { left: 8, right: 56, top: "74%", height: "16%" },
+    ],
+    xAxis: [
+      { type: "category", data: dates, gridIndex: 0, boundaryGap: true, ...AXIS, axisLabel: { show: false } },
+      { type: "category", data: dates, gridIndex: 1, boundaryGap: true, ...AXIS },
+    ],
+    yAxis: [
+      { scale: true, gridIndex: 0, ...AXIS },
+      { gridIndex: 1, ...AXIS, axisLabel: { color: "#7d8b9e", fontSize: 9, formatter: (v) => fmtVol(v) }, splitLine: { show: false } },
+    ],
+    dataZoom: [
+      { type: "inside", xAxisIndex: [0, 1], start: Math.max(0, 100 - 320 / Math.max(1, dates.length) * 100), end: 100 },
+      { type: "slider", xAxisIndex: [0, 1], bottom: 2, height: 16, borderColor: "#2a3547",
+        textStyle: { color: "#7d8b9e", fontSize: 9 }, fillerColor: "rgba(240,185,11,.12)", handleStyle: { color: "#2a3547" } },
+    ],
+    series: [
+      { name: "K线", type: "candlestick", data: ohlc, xAxisIndex: 0, yAxisIndex: 0, barWidth: "62%",
+        itemStyle: { color: "#f36", color0: "#0c9", borderColor: "#f36", borderColor0: "#0c9" } },
+      ...MAs.map((m) => ({ name: "MA" + m.n, type: "line", data: m.data, xAxisIndex: 0, yAxisIndex: 0,
+        symbol: "none", lineStyle: { width: 1, color: maColors[m.n] } })),
+      { name: "成交量", type: "bar", data: vols.map((v, i) => ({ value: v, itemStyle: { color: klines[i].close >= klines[i].open ? "rgba(255,51,102,.55)" : "rgba(0,204,153,.55)" } })),
+        xAxisIndex: 1, yAxisIndex: 1, barWidth: "62%" },
+    ],
+  }, true);
+}
+
+function renderTerm(t) {
+  getChart().setOption({
+    animation: false,
+    tooltip: { trigger: "axis", backgroundColor: "#161c26", borderColor: "#2a3547", textStyle: { color: "#c8d3e0", fontSize: 11 },
+      formatter: (ps) => { const i = ps[0].dataIndex, c = t.contracts[i];
+        return c.month + "合约<br>价格 " + fmtP(c.price) + " (" + pctStr(c.pct) + ")<br>成交 " + fmtVol(c.volume) + " · 持仓 " + fmtVol(c.open_interest); } },
+    legend: { textStyle: { color: "#7d8b9e", fontSize: 10 }, top: 0, right: 8, itemWidth: 12 },
+    grid: { left: 8, right: 56, top: 26, bottom: 24, containLabel: true },
+    xAxis: { type: "category", data: t.contracts.map((c) => c.month), ...AXIS, boundaryGap: true },
+    yAxis: [
+      { scale: true, ...AXIS },
+      { ...AXIS, splitLine: { show: false }, axisLabel: { show: false } },
+    ],
+    series: [
+      { name: "价格", type: "line", data: t.contracts.map((c) => c.price), symbol: "circle", symbolSize: 6,
+        lineStyle: { width: 1.6, color: "#5b9bd5" }, itemStyle: { color: "#5b9bd5" },
+        label: { show: true, position: "top", fontSize: 9, color: "#9fb0c3", fontFamily: "monospace", formatter: (p) => fmtP(p.value) },
+        markPoint: { symbolSize: 34, label: { fontSize: 9, color: "#10141c", fontWeight: "bold" }, data: [{ type: "max", name: "主力" }] } },
+      { name: "持仓", type: "bar", yAxisIndex: 1, data: t.contracts.map((c) => c.open_interest), barWidth: "30%", itemStyle: { color: "rgba(240,185,11,.25)" } },
+    ],
+  }, true);
+}
+
+async function loadChart() {
+  if (!S.sel) return;
+  hideMsg();
+  const p = S.sel.product;
+  try {
+    if (S.tab === "term") {
+      const t = await api("/api/futures/term?product=" + p);
+      $("prodTitle").textContent = t.product_name + " · 期限结构 (" + t.exchange_cn + ")";
+      renderTerm(t);
+    } else {
+      const k = await api(`/api/futures/kline?product=${p}&freq=${S.tab}`);
+      if (!k.length) throw new Error("该周期暂无数据");
+      renderCandle(k);
+    }
+  } catch (e) { showMsg("加载失败：" + e.message); }
+}
+
+/* ---------- 初始化 ---------- */
+$("futSearch").oninput = (e) => { S.kw = e.target.value.trim(); renderList(); };
+window.onresize = draw;
+
+async function loadFutures() {
+  try {
+    const d = await api("/api/futures");
+    S.rows = (d.main_rows || []).filter((r) => r.price > 0).sort((a, b) => (b.pct || 0) - (a.pct || 0));
+    $("updTxt").textContent = "合约 " + S.rows.length + " 个 · " + new Date().toLocaleTimeString("zh-CN", { hour12: false }) + " 刷新";
+    renderExTabs();
+    renderList();
+    if (!S.sel && S.rows.length) selectProd(S.rows[0].product, S.rows[0].product_name);
+  } catch (e) {
+    $("updTxt").textContent = "期货数据加载失败：" + e.message;
+  }
+}
+renderTabs();
+loadFutures();
+setInterval(loadFutures, 8000);
+setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false }); }, 1000);
+</script>
+</body>
+</html>

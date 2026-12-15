@@ -1,0 +1,61 @@
+/* ============ 金融终端 —— 子页面公共样式 ============ */
+/* 与首页 terminal.css 保持同一套变量与页头/导航规范 */
+
+:root {
+  --bg: #0a0d12; --bg2: #10141c; --bg3: #161c26;
+  --line: #1f2735; --line2: #2a3547;
+  --txt: #c8d3e0; --txt-dim: #7d8b9e; --txt-bright: #eef4fb;
+  --gold: #FF9933; --up: #f36; --down: #0c9; --flat: #8b97a8;
+  --mono: "SF Mono", "JetBrains Mono", ui-monospace, Consolas, "Courier New", monospace;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--txt);
+  font: 12px/1.6 -apple-system, "Source Han Sans SC", "思源黑体", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.up { color: var(--up) !important; }
+.down { color: var(--down) !important; }
+.flat { color: var(--flat) !important; }
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-thumb { background: #2a3547; border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- 页头与品牌（与首页 topbar 一致） ---------- */
+#hd {
+  height: 46px; flex: none; display: flex; align-items: center; gap: 14px;
+  padding: 0 16px; background: var(--bg2); border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 9px; }
+.brand-t b { color: var(--gold); font-size: 15px; letter-spacing: 1px; display: block; line-height: 1.1; }
+.brand-t span { color: var(--txt-dim); font-size: 9px; letter-spacing: 2px; }
+.page-tag {
+  color: var(--txt-bright); font-size: 13px; font-weight: 700; letter-spacing: 1px;
+  padding-left: 14px; border-left: 1px solid var(--line2);
+}
+
+/* ---------- 右上角页签导航（与首页 top-status 一致） ---------- */
+.top-status { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.top-status .badge {
+  padding: 3px 10px; border-radius: 4px; font-size: 11px;
+  background: var(--bg3); border: 1px solid var(--line);
+  color: var(--txt-dim); text-decoration: none;
+  transition: color .15s, border-color .15s;
+}
+.top-status .badge:hover { color: var(--txt-bright); border-color: var(--line2); }
+.top-status .badge.on { color: var(--gold); border-color: #5a4408; background: rgba(240,185,11,.06); }
+.top-status .clock { font-family: var(--mono); color: var(--txt-bright); font-size: 14px; }
+
+/* ---------- 通用面板与表格 ---------- */
+.panel {
+  background: var(--bg2); border: 1px solid var(--line); border-radius: 8px;
+  overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+}
+.panel-hd {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; gap: 10px;
+}
+.panel-t { color: var(--txt-bright); font-size: 12.5px; font-weight: 700; letter-spacing: 1px; }
+.panel-t i { font-style: normal; color: var(--gold); margin-right: 6px; }
+.panel-sub { color: var(--txt-dim); font-size: 10.5px; }
+.empty { color: var(--txt-dim); text-align: center; padding: 18px 0; font-size: 11.5px; }

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A股·期货 本地金融终端</title>
+<link rel="stylesheet" href="/static/terminal.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23131722'/><path d='M20 62 L38 44 L52 56 L80 30' stroke='%23f0b90b' stroke-width='9' fill='none' stroke-linecap='round'/></svg>">
+</head>
+<body>
+
+<header id="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 100 100" width="26" height="26"><rect width="100" height="100" rx="18" fill="#1c2330"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#FF9933" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t">
+      <b>金融终端</b><span>FIN·TERMINAL</span>
+    </div>
+  </div>
+  <div class="searchbox">
+    <input id="searchInput" type="text" autocomplete="off" placeholder="搜索股票：代码/名称，回车加入自选">
+    <div id="searchDrop" class="search-drop"></div>
+  </div>
+  <div class="top-status">
+    <a href="/" class="badge on" style="text-decoration:none;cursor:pointer;color:var(--gold);border-color:#5a4408">金融终端</a>
+    <a href="/futures" class="badge dim" style="text-decoration:none;cursor:pointer" title="期货专题页">期货专题</a>
+    <a href="/review" class="badge dim" style="text-decoration:none;cursor:pointer" title="复盘日报页">复盘日报</a>
+    <a href="/sectors" class="badge dim" style="text-decoration:none;cursor:pointer" title="板块行业页">板块行业</a>
+    <a href="/valuation" class="badge dim" style="text-decoration:none;cursor:pointer" title="申万行业估值页">行业估值</a>
+    <span id="phaseBadge" class="badge">—</span>
+    <span id="clock" class="clock">--:--:--</span>
+  </div>
+</header>
+
+<section id="indexStrip">
+  <div class="idx-cards" id="idxCards"></div>
+  <div class="idx-side">
+    <div class="breadth">
+      <span class="lbl">涨跌家数</span>
+      <span class="up" id="brUp">—</span>
+      <span class="sep">/</span>
+      <span class="down" id="brDown">—</span>
+      <span class="sep">/</span>
+      <span class="flat" id="brFlat">—</span>
+      <div class="breadth-bar"><div id="brBarUp"></div><div id="brBarFlat"></div><div id="brBarDown"></div></div>
+    </div>
+    <div class="amounts">
+      <span class="lbl">两市成交</span><b id="totalAmount">—</b>
+    </div>
+  </div>
+</section>
+
+<main id="grid">
+  <!-- 左列：板块 -->
+  <div class="col col-sector">
+    <div class="panel">
+      <div class="panel-hd">
+        <span class="panel-t">板块热力</span>
+        <div class="seg" id="sectorSeg">
+          <button data-k="industry" class="on">行业</button>
+          <button data-k="concept">概念</button>
+        </div>
+      </div>
+      <div class="panel-bd" id="sectorTreemap"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd">
+        <span class="panel-t sm">榜单</span>
+        <div class="seg seg-sm" id="rankSeg">
+          <button data-k="sector" class="on">板块</button>
+          <button data-k="gainers">涨幅</button>
+          <button data-k="losers">跌幅</button>
+          <button data-k="amount">成交</button>
+          <button data-k="turnover">换手</button>
+        </div>
+      </div>
+      <div class="panel-bd scroll" id="sectorList"></div>
+    </div>
+  </div>
+
+  <!-- 中列：自选 + 个股详情 -->
+  <div class="col col-center">
+    <div class="panel">
+      <div class="panel-hd">
+        <span class="panel-t">自选行情</span>
+        <span class="panel-sub">点击行查看分时/K线 · 盘中约4秒刷新</span>
+      </div>
+      <div class="panel-bd scroll" id="watchWrap"></div>
+    </div>
+    <div class="panel grow">
+      <div class="panel-hd">
+        <span class="panel-t" id="detailTitle">个股详情</span>
+        <div class="seg" id="chartSeg">
+          <button data-k="minute" class="on">分时</button>
+          <button data-k="day">日K</button>
+          <button data-k="week">周K</button>
+          <button data-k="month">月K</button>
+        </div>
+      </div>
+      <div class="detail-quote" id="detailQuote"></div>
+      <div class="panel-bd" id="stockChart"></div>
+    </div>
+  </div>
+
+  <!-- 右列：期货 -->
+  <div class="col col-fut">
+    <div class="panel">
+      <div class="panel-hd">
+        <span class="panel-t">期货主力全景</span>
+        <span class="panel-sub" id="futUpdated"></span>
+      </div>
+      <div class="seg seg-wrap" id="futTabs"></div>
+      <div class="panel-bd scroll" id="futTable"></div>
+    </div>
+    <div class="panel grow">
+      <div class="panel-hd">
+        <span class="panel-t" id="termTitle">期限结构</span>
+        <div class="seg" id="futChartSeg">
+          <button data-k="term" class="on">期限结构</button>
+          <button data-k="day">日K</button>
+          <button data-k="5m">5分钟</button>
+        </div>
+      </div>
+      <div class="panel-bd" id="futChart"></div>
+    </div>
+  </div>
+</main>
+
+<section id="bottom">
+  <div class="panel">
+    <div class="panel-hd"><span class="panel-t">7×24 资讯快讯</span><span class="panel-sub">全球直播</span></div>
+    <div class="panel-bd scroll" id="newsList"></div>
+  </div>
+  <div class="panel">
+    <div class="panel-hd"><span class="panel-t">价格预警</span><span class="panel-sub">触发后弹窗提示 · 本地持久化</span></div>
+    <div class="alert-form" id="alertForm">
+      <select id="alertTarget"></select>
+      <select id="alertField">
+        <option value="price">现价</option>
+        <option value="pct">涨跌幅%</option>
+      </select>
+      <select id="alertOp">
+        <option value=">=">≥</option>
+        <option value="<=">≤</option>
+      </select>
+      <input id="alertValue" type="number" step="any" placeholder="数值">
+      <button id="alertAdd">添加</button>
+    </div>
+    <div class="alert-body">
+      <div class="alert-rules scroll" id="alertRules"></div>
+      <div class="alert-trig scroll" id="alertTrig"></div>
+    </div>
+  </div>
+</section>
+
+<footer id="statusbar">
+  <span id="stTime">数据时间 —</span>
+  <span id="stSources"></span>
+  <span class="st-right">24KRMB.COM版权所有，仅供研究参考，不构成投资建议</span>
+</footer>
+
+<div id="toasts"></div>
+
+<script src="/static/lib/echarts.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
