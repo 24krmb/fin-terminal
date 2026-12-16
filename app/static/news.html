@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7×24 快讯 · 金融终端</title>
+<link rel="stylesheet" href="/static/common.css">
+<style>
+/* ---------- 页面专属：7×24 快讯 ---------- */
+#layout { display: flex; flex-direction: column; gap: 6px; padding: 6px; height: calc(100vh - 47px); }
+
+#cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: none; }
+.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.card .k { color: var(--txt-dim); font-size: 10.5px; }
+.card .v { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+.card .s { color: var(--txt-dim); font-size: 10px; margin-top: 2px; }
+
+#feedPanel { flex: 1; min-height: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+.panel-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; gap: 8px; flex-wrap: wrap; }
+.panel-t { color: var(--txt-bright); font-size: 12.5px; font-weight: 700; letter-spacing: 1px; }
+.panel-t i { font-style: normal; color: var(--gold); margin-right: 6px; }
+.panel-sub { color: var(--txt-dim); font-size: 10.5px; }
+
+/* 工具栏 */
+#toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#kw { width: 180px; height: 24px; background: var(--bg3); border: 1px solid var(--line); border-radius: 5px; color: var(--txt-bright); padding: 0 8px; font-size: 11px; outline: none; }
+#kw:focus { border-color: #3d5a80; }
+.chip { padding: 3px 10px; border-radius: 20px; border: 1px solid var(--line); color: var(--txt-dim); font-size: 11px; cursor: pointer; user-select: none; transition: all .15s; }
+.chip:hover { color: var(--txt-bright); border-color: var(--line2); }
+.chip.on { color: var(--gold); border-color: var(--gold); background: rgba(240,185,11,.08); }
+.chip.focus-chip.on { color: var(--up, #f36); border-color: var(--up, #f36); background: rgba(255,51,102,.08); }
+
+/* 快讯列表 */
+#feed { flex: 1; overflow-y: auto; }
+.frow { display: flex; gap: 10px; padding: 8px 14px; border-bottom: 1px solid rgba(42,53,71,.4); align-items: flex-start; }
+.frow:hover { background: var(--bg3); }
+.frow .tm { flex: none; color: var(--gold); font-family: var(--mono); font-size: 11.5px; padding-top: 2px; width: 40px; }
+.frow .bd { flex: 1; min-width: 0; }
+.frow .tags { display: flex; gap: 5px; margin-bottom: 3px; flex-wrap: wrap; }
+.tagchip { font-size: 9.5px; padding: 1px 7px; border-radius: 3px; background: rgba(61,90,128,.35); color: #9fb3cc; }
+.tagchip.hot { background: rgba(255,51,102,.15); color: var(--up, #f36); font-weight: 700; }
+.frow .txt { color: var(--txt); font-size: 12.5px; line-height: 1.65; word-break: break-all; }
+.frow.focus { border-left: 3px solid var(--up, #f36); background: rgba(255,51,102,.04); }
+.frow.focus .txt { color: var(--txt-bright); font-weight: 600; }
+.frow .meta { margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
+.stk { font-size: 10px; font-family: var(--mono); color: var(--txt-dim); background: var(--bg3); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; }
+.src { margin-left: auto; color: var(--txt-dim); font-size: 10px; text-decoration: none; padding-top: 2px; }
+.src:hover { color: var(--gold); }
+#feed .empty { text-align: center; color: var(--txt-dim); padding: 40px 0; font-size: 12px; }
+
+#more { flex: none; display: block; width: 100%; padding: 9px 0; background: none; border: none; border-top: 1px solid var(--line); color: var(--gold); font-size: 12px; cursor: pointer; letter-spacing: 2px; }
+#more:hover { background: rgba(240,185,11,.06); }
+#more:disabled { color: var(--txt-dim); cursor: default; }
+.up { color: var(--up, #f36); }
+</style>
+</head>
+<body>
+<header id="hd">
+  <div class="brand">
+    <svg class="logo" width="26" height="26" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t"><b>金融终端</b><span>FIN·TERMINAL</span></div>
+  </div>
+  <span class="page-tag">7×24 快讯</span>
+  <nav class="top-status">
+    <a href="/" class="badge">金融终端</a>
+    <a href="/futures" class="badge">期货专题</a>
+    <a href="/review" class="badge">复盘日报</a>
+    <a href="/sectors" class="badge">板块行业</a>
+    <a href="/valuation" class="badge">行业估值</a>
+    <a href="/bottom" class="badge">底部研究</a>
+    <a href="/econ" class="badge">经济数据</a>
+    <a href="/arb" class="badge">套利策略</a>
+    <a href="/sw" class="badge">申万指数</a>
+    <a href="/news" class="badge on">7×24</a>
+    <span class="clock" id="clock">--:--:--</span>
+  </nav>
+</header>
+
+<div id="layout">
+  <div id="cards">
+    <div class="card"><div class="k">已载快讯</div><div class="v" id="c1v">—</div><div class="s" id="c1s">全库 900 条</div></div>
+    <div class="card"><div class="k">焦点要闻</div><div class="v up" id="c2v">—</div><div class="s">新浪「焦点」标签</div></div>
+    <div class="card"><div class="k">最新一条</div><div class="v" style="font-size:13px" id="c3v">—</div><div class="s" id="c3s"></div></div>
+    <div class="card"><div class="k">自动刷新</div><div class="v" id="c4v">30s</div><div class="s" id="c4s">倒计时 <span id="cd">30</span>s</div></div>
+  </div>
+
+  <div id="feedPanel">
+    <div class="panel-hd">
+      <span class="panel-t"><i>◆</i>新浪 7×24 全球直播</span>
+      <div id="toolbar">
+        <input id="kw" type="text" autocomplete="off" placeholder="搜索关键词…">
+        <span class="chip on" id="tagAll" data-tag="">全部</span>
+        <span class="chip focus-chip" id="focusOnly">只看焦点</span>
+      </div>
+    </div>
+    <div id="feed"><div class="empty">加载中…</div></div>
+    <button id="more">加载更多 ▾</button>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ALL = [], page = 1, totalPage = 1, tag = "", kw = "", focusOnly = false;
+let loading = false, countdown = 30;
+
+setInterval(() => {
+  const d = new Date();
+  $("clock").textContent = [d.getHours(), d.getMinutes(), d.getSeconds()]
+    .map((x) => String(x).padStart(2, "0")).join(":");
+  countdown -= 1;
+  if (countdown <= 0) { countdown = 30; refresh(); }
+  $("cd").textContent = countdown;
+}, 1000);
+
+async function refresh() {
+  try {
+    const r = await fetch("/api/flash?page=1&size=50");
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    merge(d.rows);
+    render();
+  } catch (e) { /* 刷新失败静默，保留现有内容 */ }
+}
+
+function merge(rows) {
+  const seen = new Set(ALL.map(x => x.id));
+  for (const r of rows) if (!seen.has(r.id)) ALL.push(r);
+  ALL.sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
+}
+
+async function loadMore() {
+  if (loading || page >= totalPage) return;
+  loading = true;
+  $("more").textContent = "加载中…";
+  try {
+    page += 1;
+    const r = await fetch(`/api/flash?page=${page}&size=50`);
+    const d = await r.json();
+    totalPage = d.total_page || totalPage;
+    const before = ALL.length;
+    merge(d.rows || []);
+    render();
+    if (ALL.length === before) { page -= 1; }   // 没有新内容则回退页码
+  } catch (e) { page -= 1; }
+  loading = false;
+  $("more").textContent = page >= totalPage ? "没有更多了" : "加载更多 ▾";
+  $("more").disabled = page >= totalPage;
+}
+
+/* 标签动态生成筛选 chips */
+function buildTagChips() {
+  const cnt = {};
+  for (const r of ALL) for (const t of r.tags) cnt[t] = (cnt[t] || 0) + 1;
+  const bar = $("toolbar");
+  bar.querySelectorAll(".chip[data-tag]").forEach(el => { if (el.id !== "tagAll") el.remove(); });
+  const tags = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  for (const t of tags) {
+    const el = document.createElement("span");
+    el.className = "chip" + (tag === t ? " on" : "");
+    el.dataset.tag = t;
+    el.textContent = t + " " + cnt[t];
+    el.onclick = () => { tag = t; buildTagChips(); render(); };
+    bar.appendChild(el);
+  }
+  $("tagAll").classList.toggle("on", tag === "");
+}
+
+function match(r) {
+  if (focusOnly && !r.focus) return false;
+  if (tag && !(r.tags || []).includes(tag)) return false;
+  if (kw && !(r.text.toLowerCase().includes(kw) || (r.stocks || []).some(s => s.key.toLowerCase().includes(kw)))) return false;
+  return true;
+}
+
+function render() {
+  const rows = ALL.filter(match);
+  if (!rows.length) { $("feed").innerHTML = '<div class="empty">无匹配快讯</div>'; }
+  else {
+    $("feed").innerHTML = rows.map(r => `
+      <div class="frow${r.focus ? " focus" : ""}">
+        <span class="tm">${r.time}</span>
+        <div class="bd">
+          <div class="tags">${(r.tags || []).map(t => `<span class="tagchip${t === "焦点" ? " hot" : ""}">${t}</span>`).join("")}</div>
+          <div class="txt">${r.text}</div>
+          ${(r.stocks && r.stocks.length) ? `<div class="meta">${r.stocks.map(s => `<span class="stk">${s.key}·${s.symbol}</span>`).join("")}</div>` : ""}
+        </div>
+        ${r.url ? `<a class="src" href="${r.url}" target="_blank" rel="noopener">原文 ↗</a>` : ""}
+      </div>`).join("");
+  }
+  /* 摘要卡 */
+  $("c1v").textContent = ALL.length;
+  $("c2v").textContent = ALL.filter(r => r.focus).length;
+  const first = ALL[0];
+  $("c3v").textContent = first ? (first.text.length > 26 ? first.text.slice(0, 26) + "…" : first.text) : "—";
+  $("c3s").textContent = first ? first.time : "";
+  $("more").textContent = page >= totalPage ? "没有更多了" : "加载更多 ▾";
+  $("more").disabled = page >= totalPage;
+  buildTagChips();
+}
+
+$("kw").oninput = (e) => { kw = e.target.value.trim().toLowerCase(); render(); };
+$("focusOnly").onclick = () => { focusOnly = !focusOnly; $("focusOnly").classList.toggle("on", focusOnly); render(); };
+$("tagAll").onclick = () => { tag = ""; buildTagChips(); render(); };
+$("more").onclick = loadMore;
+
+fetch("/api/flash?page=1&size=50").then(r => r.json()).then(d => {
+  merge(d.rows || []);
+  totalPage = d.total_page || 1;
+  render();
+}).catch(() => { $("feed").innerHTML = '<div class="empty">快讯加载失败，稍后自动重试</div>'; });
+</script>
+</body>
+</html>

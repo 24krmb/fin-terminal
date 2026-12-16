@@ -100,6 +100,18 @@ def sw_page():
     return FileResponse(STATIC / "sw.html")
 
 
+@app.get("/news")
+def news_page():
+    """7×24 快讯页"""
+    return FileResponse(STATIC / "news.html")
+
+
+@app.get("/api/flash")
+def api_flash(page: int = Query(1, ge=1), size: int = Query(50, ge=1, le=100)):
+    """新浪 7×24 快讯（分页，独立快讯页用）"""
+    return cached(f"flash:{page}:{size}", 20, lambda: sources.flash_news(page, size))
+
+
 #  行情/榜单/板块
 
 @app.get("/api/market")

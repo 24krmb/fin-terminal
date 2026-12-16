@@ -499,6 +499,39 @@ def sina_news(limit: int = 50):
     return out
 
 
+def flash_news(page: int = 1, size: int = 50):
+    """新浪 7×24 全球直播（分页版，供独立快讯页）：标签/焦点标记/相关个股/原文链接。"""
+    r = _get(f"https://zhibo.sina.com.cn/api/zhibo/feed?page={max(1, page)}&page_size={size}"
+             "&zhibo_id=152&tag_id=0", retries=2, timeout=10)
+    feed = ((r.json().get("result") or {}).get("data") or {}).get("feed") or {}
+    items = feed.get("list") or []
+    out = []
+    for it in items:
+        text = re.sub(r"<[^>]+>", "", it.get("rich_text") or "").strip()
+        if not text:
+            continue
+        tags = [t.get("name", "") for t in (it.get("tag") or []) if t.get("name")]
+        stocks, url = [], ""
+        try:
+            ext = json.loads(it.get("ext") or "{}")
+            url = ext.get("docurl") or ""
+            for s in ext.get("stocks") or []:
+                key, sym = s.get("key", ""), s.get("symbol", "")
+                if key and sym:
+                    stocks.append({"key": key, "symbol": sym, "market": s.get("market", "")})
+        except Exception:  # noqa: BLE001
+            pass
+        out.append({"id": it.get("id"), "time": (it.get("create_time") or "")[-8:][:5],
+                    "text": text, "tags": tags, "focus": "焦点" in tags,
+                    "stocks": stocks[:6], "url": url,
+                    "ts": it.get("create_time", "")})
+    out.sort(key=lambda x: x["ts"], reverse=True)
+    pi = feed.get("page_info") or {}
+    return {"rows": out, "page": page, "total_page": pi.get("totalPage") or 1,
+            "total_num": pi.get("totalNum") or 0,
+            "source": "新浪 7×24 全球直播（zhibo.sina.com.cn）"}
+
+
 #  搜索
 
 def search(query: str):
