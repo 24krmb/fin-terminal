@@ -11,7 +11,7 @@
 #hd { position: sticky; top: 0; z-index: 10; }
 #hd .sub { color: var(--txt-dim); font-size: 11px; }
 
-#wrap { padding: 14px 20px 40px; }
+#wrap { padding: 14px 20px 40px; scroll-margin-top: calc(64px + env(safe-area-inset-top)); }
 #note { color: var(--txt-dim); font-size: 11px; margin-bottom: 10px; }
 #note b { color: var(--gold); }
 #bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
@@ -86,7 +86,7 @@ table.tk td.nm small { color: var(--txt-dim); font-size: 10px; margin-left: 4px;
       <button type="button" data-k="pe_ttm" aria-pressed="false">PE-TTM</button>
       <button type="button" data-k="pb" aria-pressed="false">PB</button>
     </div>
-    <input id="kw" type="search" name="q" aria-label="搜索行业或代码" autocomplete="off" placeholder="搜索行业 / 代码…">
+    <input id="kw" type="search" name="q" aria-label="搜索行业或代码" autocomplete="off" spellcheck="false" placeholder="搜索行业 / 代码…">
   </div>
   <div id="tblWrap"></div>
   <div id="foot"><span translate="no">24KRMB.COM</span> · 仅供研究参考，不构成投资建议</div>

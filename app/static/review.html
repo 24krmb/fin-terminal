@@ -13,7 +13,7 @@ body { padding: 0 0 40px; }
 #hd .date { color: var(--txt-bright); font-size: 13px; }
 #hd .sub { color: var(--txt-dim); font-size: 11px; }
 
-#wrap { padding: 0 20px; }
+#wrap { padding: 0 20px; scroll-margin-top: calc(64px + env(safe-area-inset-top)); }
 
 /* ---------- 摘要卡 ---------- */
 #summary { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 14px; }
