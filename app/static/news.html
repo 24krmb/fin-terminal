@@ -38,8 +38,6 @@
 .frow.focus .txt { color: var(--txt-bright); font-weight: 600; }
 .frow .meta { margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
 .stk { font-size: 10px; font-family: var(--mono); color: var(--txt-dim); background: var(--bg3); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px; }
-.src { margin-left: auto; color: var(--txt-dim); font-size: 10px; text-decoration: none; padding-top: 2px; }
-.src:hover { color: var(--gold); }
 #feed .empty { text-align: center; color: var(--txt-dim); padding: 40px 0; font-size: 12px; }
 
 #more { flex: none; display: block; width: 100%; padding: 9px 0; background: none; border: none; border-top: 1px solid var(--line); color: var(--gold); font-size: 12px; cursor: pointer; letter-spacing: 2px; }
@@ -73,9 +71,8 @@
 <div id="layout">
   <div id="feedPanel">
     <div class="panel-hd">
-      <span class="panel-t"><i>◆</i>新浪 7×24 全球直播</span>
+      <span class="panel-t"><i>◆</i>7×24 全球直播</span>
       <div id="toolbar">
-        <span class="panel-sub" id="cd">30s 后刷新</span>
         <input id="kw" type="text" autocomplete="off" placeholder="搜索关键词…">
         <span class="chip on" id="tagAll" data-tag="">全部</span>
         <span class="chip focus-chip" id="focusOnly">只看焦点</span>
@@ -97,7 +94,6 @@ setInterval(() => {
     .map((x) => String(x).padStart(2, "0")).join(":");
   countdown -= 1;
   if (countdown <= 0) { countdown = 30; refresh(); }
-  $("cd").textContent = countdown + "s 后刷新";
 }, 1000);
 
 async function refresh() {
@@ -172,7 +168,6 @@ function render() {
           <div class="txt">${r.text}</div>
           ${(r.stocks && r.stocks.length) ? `<div class="meta">${r.stocks.map(s => `<span class="stk">${s.key}·${s.symbol}</span>`).join("")}</div>` : ""}
         </div>
-        ${r.url ? `<a class="src" href="${r.url}" target="_blank" rel="noopener">原文 ↗</a>` : ""}
       </div>`).join("");
   }
   $("more").textContent = page >= totalPage ? "没有更多了" : "加载更多 ▾";
