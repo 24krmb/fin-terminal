@@ -9,12 +9,6 @@
 /* ---------- 页面专属：7×24 快讯 ---------- */
 #layout { display: flex; flex-direction: column; gap: 6px; padding: 6px; height: calc(100vh - 47px); }
 
-#cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: none; }
-.card { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
-.card .k { color: var(--txt-dim); font-size: 10.5px; }
-.card .v { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
-.card .s { color: var(--txt-dim); font-size: 10px; margin-top: 2px; }
-
 #feedPanel { flex: 1; min-height: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
 .panel-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; gap: 8px; flex-wrap: wrap; }
 .panel-t { color: var(--txt-bright); font-size: 12.5px; font-weight: 700; letter-spacing: 1px; }
@@ -77,17 +71,11 @@
 </header>
 
 <div id="layout">
-  <div id="cards">
-    <div class="card"><div class="k">已载快讯</div><div class="v" id="c1v">—</div><div class="s" id="c1s">全库 900 条</div></div>
-    <div class="card"><div class="k">焦点要闻</div><div class="v up" id="c2v">—</div><div class="s">新浪「焦点」标签</div></div>
-    <div class="card"><div class="k">最新一条</div><div class="v" style="font-size:13px" id="c3v">—</div><div class="s" id="c3s"></div></div>
-    <div class="card"><div class="k">自动刷新</div><div class="v" id="c4v">30s</div><div class="s" id="c4s">倒计时 <span id="cd">30</span>s</div></div>
-  </div>
-
   <div id="feedPanel">
     <div class="panel-hd">
       <span class="panel-t"><i>◆</i>新浪 7×24 全球直播</span>
       <div id="toolbar">
+        <span class="panel-sub" id="cd">30s 后刷新</span>
         <input id="kw" type="text" autocomplete="off" placeholder="搜索关键词…">
         <span class="chip on" id="tagAll" data-tag="">全部</span>
         <span class="chip focus-chip" id="focusOnly">只看焦点</span>
@@ -109,7 +97,7 @@ setInterval(() => {
     .map((x) => String(x).padStart(2, "0")).join(":");
   countdown -= 1;
   if (countdown <= 0) { countdown = 30; refresh(); }
-  $("cd").textContent = countdown;
+  $("cd").textContent = countdown + "s 后刷新";
 }, 1000);
 
 async function refresh() {
@@ -187,12 +175,6 @@ function render() {
         ${r.url ? `<a class="src" href="${r.url}" target="_blank" rel="noopener">原文 ↗</a>` : ""}
       </div>`).join("");
   }
-  /* 摘要卡 */
-  $("c1v").textContent = ALL.length;
-  $("c2v").textContent = ALL.filter(r => r.focus).length;
-  const first = ALL[0];
-  $("c3v").textContent = first ? (first.text.length > 26 ? first.text.slice(0, 26) + "…" : first.text) : "—";
-  $("c3s").textContent = first ? first.time : "";
   $("more").textContent = page >= totalPage ? "没有更多了" : "加载更多 ▾";
   $("more").disabled = page >= totalPage;
   buildTagChips();
