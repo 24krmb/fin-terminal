@@ -4,11 +4,11 @@ Local A-share + commodity-futures dashboard: FastAPI backend and a vanilla-JS da
 
 ## Run / verify
 
-- Git is installed at `C:\Program Files\Git\cmd\git.exe` but is not on `PATH` in this shell; invoke it by full path.
-- Install: `python -m pip install -r requirements.txt` (use `python -m pip`; plain `pip` can target another Python install).
-- Run: `$env:NO_OPEN="1"; python run.py` (PowerShell). Defaults to `127.0.0.1:8000`; env vars are `PORT`, `HOST`, `NO_OPEN=1`.
-- README's `PORT=8000 HOST=... python run.py` is POSIX syntax and fails in PowerShell.
-- There is no test, lint, typecheck, or build command. Verify with `python -m compileall -q app run.py`, then start and call `Invoke-RestMethod http://127.0.0.1:8000/api/health` (market phase, per-source status, demo flag).
+- The project runs inside its own virtualenv `.venv/` at the repo root (gitignored). Never install into the system Python.
+- Create it once: `python3 -m venv .venv` (Windows: `python -m venv .venv`), then `source .venv/bin/activate` (Windows: `.\.venv\Scripts\Activate.ps1`).
+- Install/refresh deps: `python -m pip install -r requirements.txt` with the venv active, or call `.venv/bin/python -m pip install -r requirements.txt` directly. Always `python -m pip`, never bare `pip`.
+- Run: `NO_OPEN=1 .venv/bin/python run.py`. Defaults to `127.0.0.1:8000`; env vars are `PORT`, `HOST`, `NO_OPEN=1`. Prefix env vars inline on macOS/Linux; in PowerShell use `$env:NO_OPEN="1"; .venv\Scripts\python.exe run.py` (the README's `PORT=8000 ... python run.py` form fails there).
+- There is no test, lint, typecheck, or build command. Verify with `.venv/bin/python -m compileall -q app run.py`, then start and call `curl http://127.0.0.1:8000/api/health` (market phase, per-source status, demo flag).
 - Restart after Python changes; `run.py` starts uvicorn without reload. Static HTML/CSS/JS changes only need a browser refresh.
 - Live endpoints are network-dependent; source failures, stale values, and 502s are normal. Do not build deterministic checks around them.
 

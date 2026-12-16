@@ -48,18 +48,45 @@
 
 环境要求：Python 3.9+（推荐 3.10+）
 
+**必须在项目内的虚拟环境 `.venv` 中安装依赖并运行**，避免污染系统 Python。`.venv/` 已在 `.gitignore` 中忽略，不要提交。
+
+macOS / Linux：
+
 ```bash
 # 1. 进入项目目录
 cd fin-terminal
 
-# 2. 安装依赖（建议虚拟环境）
-pip install -r requirements.txt
+# 2. 创建并激活虚拟环境
+python3 -m venv .venv
+source .venv/bin/activate
 
-# 3. 启动
+# 3. 安装依赖
+python -m pip install -r requirements.txt
+
+# 4. 启动
+python run.py
+```
+
+Windows（PowerShell）：
+
+```powershell
+cd fin-terminal
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 python run.py
 ```
 
 启动后会自动打开浏览器：`http://localhost:8000`
+
+不激活虚拟环境时，也可以直接用其中的解释器，效果相同：
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt   # 安装
+.venv/bin/python run.py                               # 启动（Windows: .venv\Scripts\python.exe run.py）
+```
+
+依赖更新后需重新执行 `python -m pip install -r requirements.txt`；删除 `.venv/` 重新创建即可得到干净环境。
 
 自定义端口 / 局域网访问（可选）：
 
@@ -69,7 +96,7 @@ HOST=0.0.0.0 python run.py                  # 同一 WiFi 下的手机也能访�
 NO_OPEN=1 python run.py                     # 不自动开浏览器
 ```
 
-Windows 下若 `pip` 命令不可用，请使用 `python -m pip install -r requirements.txt`。
+Windows PowerShell 下环境变量需写成 `$env:PORT="8000"; $env:NO_OPEN="1"; python run.py`。
 
 ## 数据源自动降级
 
