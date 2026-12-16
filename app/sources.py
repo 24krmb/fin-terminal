@@ -1462,3 +1462,121 @@ def arb_data():
                 leg["series"] = leg["series"][-_ECON_POINTS:]
     return {"series": out, "errors": errs, "updated": time.time(),
             "source": "sina 连续合约日线收盘价 · 价差配比参考信易科技套利策略文章"}
+
+
+# ------------------------------------------------------------- 申万指数页（市场表征/一级行业/风格/大类风格/金创）
+
+_SWS_API = "https://www.swsresearch.com/institute-sw/api/"
+_SWS_PAGE = "https://www.swsresearch.com/institute_sw/allIndex/analysisIndex"
+# 大类风格/金创列表：SPA POST 接口（无 institute-sw/api 前缀）
+_SWS_BROAD_URL = "https://www.swsresearch.com/insWechatSw/dflgOrJcIndex/pageList"
+_SW_TABLE_TYPES = [("market", "市场表征"), ("l1", "一级行业"), ("style", "风格指数")]
+_SW_BROAD_TYPES = [("broad", "大类风格指数", 1), ("jinchuang", "金创指数", 2)]
+
+
+def _sws_get(path, *, retries=2, timeout=20, **params):
+    """申万研究 API GET（SSL 链偶发异常 → verify=False + 重试）。"""
+    import urllib.parse as _up
+    import urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    url = _SWS_API + path + "?" + _up.urlencode(params)
+    last = None
+    for i in range(max(1, retries)):
+        try:
+            r = _session().get(url, timeout=timeout, verify=False,
+                               headers={"Referer": _SWS_PAGE})
+            if r.status_code == 200:
+                return r.json()
+            last = SourceError(f"HTTP {r.status_code}")
+        except Exception as e:  # noqa: BLE001
+            last = e
+        time.sleep(0.4 * (i + 1))
+    raise last if isinstance(last, Exception) else SourceError("swsresearch 请求失败")
+
+
+def _sws_post(url, body, *, retries=2, timeout=20):
+    """申万研究 SPA POST 接口（大类风格/金创列表）。"""
+    import urllib3
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    last = None
+    for i in range(max(1, retries)):
+        try:
+            r = _session().post(url, json=body, timeout=timeout, verify=False,
+                                headers={"Referer": _SWS_PAGE,
+                                         "Content-Type": "application/json"})
+            if r.status_code == 200:
+                return r.json()
+            last = SourceError(f"HTTP {r.status_code}")
+        except Exception as e:  # noqa: BLE001
+            last = e
+        time.sleep(0.4 * (i + 1))
+    raise last if isinstance(last, Exception) else SourceError("swsresearch 请求失败")
+
+
+def _sw_row(r):
+    """day_week_month_report 行 → 统一字段（收盘/涨跌/换手/PE/PB/股息/成交额/流通市值）。"""
+    def f(k):
+        try:
+            v = r.get(k)
+            return None if v in (None, "", 0) or v == "0" else float(v)
+        except Exception:  # noqa: BLE001
+            return None
+    return {"code": r.get("swindexcode", ""), "name": r.get("swindexname", ""),
+            "close": f("closeindex"), "pct": f("markup"), "turnover": f("turnoverrate"),
+            "pe": f("pe"), "pb": f("pb"), "dp": f("dp"),
+            "amount": f("bargainamount"), "mktcap": f("negotiablessharesum1"),
+            "date": (r.get("bargaindate") or "")[:10]}
+
+
+def sw_index_data():
+    """申万指数页：市场表征/一级行业/风格指数(日频表) + 大类风格/金创(官网专列表)，任一失败不影响其余。"""
+    out, errs = {"tables": {}, "broad": {}, "jinchuang": {}}, {}
+    for key, t in _SW_TABLE_TYPES:
+        try:
+            d = _sws_get("index_analysis/day_week_month_report/",
+                         type="DAY", index_type=t, page=1, page_size=100)
+            rows = (d.get("data") or {}).get("results") or []
+            out["tables"][key] = {"name": t, "rows": [_sw_row(r) for r in rows]}
+        except Exception as e:  # noqa: BLE001
+            errs[key] = str(e)[:80]
+    for key, name, it in _SW_BROAD_TYPES:
+        try:
+            d = _sws_post(_SWS_BROAD_URL, {"indexTypeName": name, "indexType": it,
+                                           "pageNo": 1, "pageSize": 50, "sortField": "", "rule": ""})
+            lst = (d.get("data") or {}).get("list") or []
+            rows = [{"code": x.get("swIndexCode", ""), "name": x.get("swIndexName", ""),
+                     "close": x.get("lastCloseIndex"), "pct": x.get("lastMarkup"),
+                     "year_pct": x.get("yearMarkup")} for x in lst]
+            out["broad" if key == "broad" else "jinchuang"] = {"name": name, "rows": rows}
+        except Exception as e:  # noqa: BLE001
+            errs[key] = str(e)[:80]
+    if not (out["tables"] or out["broad"] or out["jinchuang"]):
+        raise SourceError(f"申万指数全部失败: {errs}")
+    return {"data": out, "errors": errs, "updated": time.time(),
+            "source": "swsresearch 申万宏源研究（日频收盘口径）"}
+
+
+def sw_trend(code: str):
+    """申万指数日 K（近 500 日）：点位序列 + 近一月/近一年涨跌。"""
+    d = _sws_get("index_publish/trend/", swindexcode=code, period="DAY", count=500)
+    rows = d.get("data") or []
+    pts = [(x["bargaindate"][:10], float(x["closeindex"]))
+           for x in rows if x.get("closeindex") and x.get("bargaindate")]
+    if len(pts) < 2:
+        raise SourceError("该指数暂无走势数据（金创部分定制指数未公开日线）")
+    closes = [p[1] for p in pts]
+    marks = []
+    for x in rows:
+        if x.get("closeindex") and x.get("bargaindate"):
+            try:
+                marks.append(float(x.get("markup") or 0))
+            except Exception:  # noqa: BLE001
+                marks.append(0.0)
+    last = closes[-1]
+    c1m = closes[max(0, len(closes) - 22)]
+    c1y = closes[max(0, len(closes) - 246)]
+    return {"code": code, "dates": [p[0] for p in pts], "close": closes,
+            "markup": marks,
+            "chg_1m": round((last / c1m - 1) * 100, 2),
+            "chg_1y": round((last / c1y - 1) * 100, 2),
+            "last_date": pts[-1][0]}

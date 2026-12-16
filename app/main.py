@@ -94,6 +94,12 @@ def arb_page():
     return FileResponse(STATIC / "arb.html")
 
 
+@app.get("/sw")
+def sw_page():
+    """申万指数页"""
+    return FileResponse(STATIC / "sw.html")
+
+
 #  行情/榜单/板块
 
 @app.get("/api/market")
@@ -377,6 +383,35 @@ def _arb_loop():
 def api_arb():
     return dict(_ARB_STATE)
 
+
+#  申万指数页（市场表征/一级行业/风格/大类风格/金创）
+
+_SW_STATE: dict = {"data": {}, "errors": {}, "updated": 0, "source": "", "error": ""}
+
+
+def _sw_loop():
+    """后台 30 分钟刷新申万指数快照（日频收盘口径）。"""
+    while True:
+        try:
+            d = sources.sw_index_data()
+            d["error"] = ""
+            _SW_STATE.clear()
+            _SW_STATE.update(d)
+        except Exception as e:  # noqa: BLE001
+            _SW_STATE["error"] = str(e)
+        time.sleep(1800)
+
+
+@app.get("/api/sw")
+def api_sw():
+    return dict(_SW_STATE)
+
+
+@app.get("/api/sw/trend")
+def api_sw_trend(code: str = Query(...)):
+    return cached(f"swt:{code}", 600, lambda: sources.sw_trend(code))
+
+
 @app.on_event("startup")
 def _startup():
     poller.start()
@@ -384,3 +419,4 @@ def _startup():
     threading.Thread(target=_erp_loop, daemon=True).start()
     threading.Thread(target=_econ_loop, daemon=True).start()
     threading.Thread(target=_arb_loop, daemon=True).start()
+    threading.Thread(target=_sw_loop, daemon=True).start()
