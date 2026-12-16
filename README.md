@@ -4,7 +4,7 @@
 
 ## 界面预览
 
-![金融终端界面](ScreenShot.png)
+![金融终端界面](src/ScreenShot.png)
 
 ## 功能一览
 
