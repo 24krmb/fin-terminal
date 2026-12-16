@@ -87,15 +87,6 @@ setInterval(() => {
 }, 1000);
 
 function renderTopStatus(m) {
-  const st = m.status || {};
-  const okTencent = st.tencent && st.tencent.ok, okSina = st.sina && st.sina.ok;
-  const okFut = st.futsseapi && st.futsseapi.ok;
-  const parts = [];
-  if (okTencent || okSina) parts.push("行情:" + (okTencent ? "腾讯" : "新浪") + "✓");
-  if (okFut) parts.push("期货:东财✓");
-  if (st["em-breadth"] && st["em-breadth"].ok) parts.push("东财✓");
-  const okCnt = Object.values(st).filter((x) => x.ok).length;
-  $("stSources").textContent = Object.entries(st).map(([k, v]) => k + (v.ok ? "✓" : "✗")).join("  ");
   $("stTime").textContent = "行情时间 " + fmtTime(m.indices && Object.values(m.indices)[0] ? Object.values(m.indices)[0].time : "") + " · 期货 " + S.futRows.length + "个主连";
 }
 

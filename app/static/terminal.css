@@ -247,7 +247,7 @@ td .op-btn:hover { color: var(--up); }
   color: var(--txt-dim); font-size: 10.5px;
 }
 #statusbar .st-right { margin-left: auto; }
-#stTime, #stSources { font-family: var(--mono); }
+#stTime { font-family: var(--mono); }
 /* ---------- Toast ---------- */
 #toasts {
   position: fixed; right: 16px; top: 56px; z-index: 99;
