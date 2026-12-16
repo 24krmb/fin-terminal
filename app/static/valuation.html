@@ -64,7 +64,8 @@ table.tk td.nm small { color: var(--txt-dim); font-size: 10px; margin-left: 4px;
     <a href="/econ" class="badge">经济数据</a>
     <a href="/arb" class="badge">套利策略</a>
     <a href="/sw" class="badge">申万指数</a>
-    <a href="/news" class="badge">7×24</a><span class="clock" id="clock">--:--:--</span>
+    <a href="/news" class="badge">7×24</a>
+    <span class="clock" id="clock">--:--:--</span>
   </nav>
 </header>
 
@@ -145,7 +146,7 @@ function render() {
     for (const c of COLS) {
       if (c.k === "idx") continue;
       if (c.k === "code") { tds += `<td class="l num">${r.code}</td>`; continue; }
-      if (c.k === "name") { tds += `<td class="l nm"><b>${r.name}</b><span>${r.count}家</span></td>`; continue; }
+      if (c.k === "name") { tds += `<td class="l nm"><b>${r.name}</b>${r.count ? `<span>${r.count}家</span>` : ""}</td>`; continue; }
       if (c.k === "chg_1m" && !hasChg) continue;
       const v = r[c.k];
       if (c.k === "chg_1m" || c.k === "chg_1y") {

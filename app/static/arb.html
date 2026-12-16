@@ -17,7 +17,6 @@
 #menu .m-item { padding: 10px 14px; color: var(--txt-dim); cursor: pointer; border-left: 2px solid transparent; font-size: 12px; transition: all .15s; flex: none; }
 #menu .m-item:hover { color: var(--txt-bright); background: var(--bg3); }
 #menu .m-item.on { color: var(--gold); border-left-color: var(--gold); background: rgba(240,185,11,.05); }
-#menu .m-item .f { display: block; color: var(--gold); font-size: 10.5px; margin-top: 3px; font-family: var(--mono); }
 #menu .m-item .d { display: block; color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
 
 /* 右侧主区 */
@@ -51,7 +50,7 @@
   </div>
   <span class="page-tag">套利策略</span>
   <nav class="top-status">
-    <a href="/" class="badge">金融终端</a>
+    <a href="/" class="badge">首页</a>
     <a href="/futures" class="badge">期货专题</a>
     <a href="/review" class="badge">复盘日报</a>
     <a href="/sectors" class="badge">板块行业</a>
@@ -60,7 +59,8 @@
     <a href="/econ" class="badge">经济数据</a>
     <a href="/arb" class="badge on">套利策略</a>
     <a href="/sw" class="badge">申万指数</a>
-    <a href="/news" class="badge">7×24</a><span class="clock" id="clock">--:--:--</span>
+    <a href="/news" class="badge">7×24</a>
+    <span class="clock" id="clock">--:--:--</span>
   </nav>
 </header>
 
@@ -69,43 +69,33 @@
   <aside id="menu">
     <div class="m-hd"><i>◆</i>套利价差菜单</div>
     <div class="m-item on" data-view="hc_ss">热卷-不锈钢
-      <span class="f">HC − SS</span>
       <span class="d">碳钢/不锈钢部分替代，比价偏离后回归</span>
     </div>
     <div class="m-item" data-view="sa_fg">玻璃生产利润
-      <span class="f">FG − 0.2×SA</span>
       <span class="d">1吨玻璃耗0.2吨纯碱，价差≈玻璃厂毛利</span>
     </div>
     <div class="m-item" data-view="lh">养殖利润
-      <span class="f">LH − 3×C − 0.6×M</span>
       <span class="d">生猪减饲料成本，养殖毛利代理</span>
     </div>
     <div class="m-item" data-view="jm_j">炼焦利润
-      <span class="f">J − 1.32×JM</span>
       <span class="d">1.32吨焦煤炼1吨焦炭，焦化厂加工利润</span>
     </div>
     <div class="m-item" data-view="mto">MTO 利润
-      <span class="f">L + PP − 3×MA</span>
       <span class="d">3吨甲醇产1吨烯烃，甲醇制烯烃利润</span>
     </div>
     <div class="m-item" data-view="cu_al">铜铝比价
-      <span class="f">CU ÷ AL</span>
       <span class="d">铜铝替代效应，比价围绕均衡区间波动</span>
     </div>
     <div class="m-item" data-view="rb_i">螺矿比
-      <span class="f">RB ÷ I</span>
       <span class="d">矿占钢材成本约一半，比值=钢厂利润方向</span>
     </div>
     <div class="m-item" data-view="steel">钢厂利润
-      <span class="f">RB − 1.6×I − 0.5×J</span>
       <span class="d">螺纹减铁矿焦成本，盘面炼钢利润</span>
     </div>
     <div class="m-item" data-view="crush">压榨利润
-      <span class="f">0.785×M + 0.18×Y − A</span>
       <span class="d">大豆压榨产出比，油厂压榨毛利</span>
     </div>
     <div class="m-item" data-view="crack">裂解利润
-      <span class="f">0.5×LU + 0.5×FU − 7.33×SC</span>
       <span class="d">原油折吨后减燃料油系，炼化利润代理</span>
     </div>
   </aside>

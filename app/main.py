@@ -314,23 +314,30 @@ def api_error():
 
 #  申万行业估值
 
-_SW_STATE: dict = {"rows": [], "updated": 0, "source": "", "error": "", "chg_ok": 0, "last_date": ""}
+_SWVAL_STATE: dict = {"rows": [], "updated": 0, "source": "", "error": "", "chg_ok": 0, "last_date": ""}
 
-def _sw_loop():
+def _swval_loop():
     """后台 15 分钟刷新一次申万行业估值（抓取约 30 个请求，不能阻塞 HTTP）。"""
     while True:
         try:
             d = sources.sw_valuation()
             d["error"] = ""
-            _SW_STATE.clear()
-            _SW_STATE.update(d)
-        except Exception as e:  # noqa: BLE001
-            _SW_STATE["error"] = str(e)
+            _SWVAL_STATE.clear()
+            _SWVAL_STATE.update(d)
+        except Exception as e1:  # noqa: BLE001
+            # 乐咕宕机时兜底：申万官网日频报表（PE/PB/股息率，无历史分位）
+            try:
+                d = sources.sw_valuation_fallback()
+                d["error"] = "乐咕估值源不可用(" + str(e1)[:60] + ")，已切换申万官网兜底"
+                _SWVAL_STATE.clear()
+                _SWVAL_STATE.update(d)
+            except Exception as e2:  # noqa: BLE001
+                _SWVAL_STATE["error"] = str(e2)
         time.sleep(900)
 
 @app.get("/api/sw/valuation")
 def api_sw_valuation():
-    return dict(_SW_STATE)
+    return dict(_SWVAL_STATE)
 
 #  底部研究（股债利差 / ERP）
 
@@ -428,7 +435,7 @@ def api_sw_trend(code: str = Query(...)):
 def _startup():
     poller.start()
     threading.Thread(target=_sw_loop, daemon=True).start()
+    threading.Thread(target=_swval_loop, daemon=True).start()
     threading.Thread(target=_erp_loop, daemon=True).start()
     threading.Thread(target=_econ_loop, daemon=True).start()
     threading.Thread(target=_arb_loop, daemon=True).start()
-    threading.Thread(target=_sw_loop, daemon=True).start()

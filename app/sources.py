@@ -676,6 +676,25 @@ def sw_valuation():
             "last_date": next((r0.get("last_date") for r0 in rows if r0.get("last_date")), "")}
 
 
+def sw_valuation_fallback():
+    """乐咕宕机兜底：申万官网日频报表（一级行业，含 PE/PB/股息率，无历史分位）。"""
+    d = _sws_get("index_analysis/day_week_month_report/",
+                 type="DAY", index_type="一级行业", page=1, page_size=100)
+    rows = ((d.get("data") or {}).get("results")) or []
+    raw = [_sw_row(x) for x in rows]
+    out = [{"code": r["code"], "name": r["name"],
+            "pe": r["pe"], "pb": r["pb"], "gxl": r["dp"],
+            "close": r["close"], "pct": r["pct"],
+            "chg_1m": None, "chg_1y": None}
+           for r in raw if r["code"]]
+    out.sort(key=lambda x: -(x.get("pct") or -999))
+    if not out:
+        raise SourceError("申万官网一级行业报表为空")
+    return {"rows": out, "updated": time.time(), "chg_ok": 0,
+            "source": "swsresearch 申万官网日频报表（乐咕不可用兜底，无历史分位）",
+            "last_date": next((r["date"] for r in raw if r["code"] and r["date"]), "")}
+
+
 # ------------------------------------------------------------- 底部研究：股债利差 / 风险溢价(ERP) / 席勒CAPE
 
 _ERP_INDEXES = [("000300", "沪深300"), ("000905", "中证500"), ("000016", "上证50"),
