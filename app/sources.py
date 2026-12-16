@@ -285,7 +285,9 @@ def futures_snapshot():
             }
             # 主连行(用于全景表)
             if _is_main(name):
-                prod_code = dm.rstrip("mM")
+                # futsseapi 主连代码 = 品种代码 + 单个尾缀 m/M（im/agm/IMM）；
+                # 不能用 rstrip —— 否则 IMM(中证1000) 会被剥成 I，与铁矿石 i 撞车
+                prod_code = dm[:-1] if dm[-1] in "mM" and len(dm) > 1 else dm
                 prod_name = name.replace("主连", "")
                 row = dict(row, product=prod_code, product_name=prod_name)
                 main_rows.append(row)
@@ -305,12 +307,19 @@ def _digits_ok(ex, digits):
     return len(digits) in (4,)
 
 
+def _find_prod_key(snap, product: str):
+    """按品种代码找 by_product 的 key：先精确匹配，再大小写不敏感兜底。"""
+    for k in snap["by_product"]:
+        if k[1] == product:
+            return k
+    for k in snap["by_product"]:
+        if k[1].lower() == product.lower():
+            return k
+    return None
+
+
 def futures_term(product: str, snap):
-    key = None
-    for (ex, prod) in snap["by_product"]:
-        if prod.lower() == product.lower():
-            key = (ex, prod)
-            break
+    key = _find_prod_key(snap, product)
     if not key:
         return None
     rows = [r for r in snap["by_product"][key] if r["price"] > 0]
@@ -361,9 +370,9 @@ def futures_kline(code: str, freq: str = "day"):
 
 def futures_product_kline(product: str, snap, freq="day"):
     """按品种代码取主力连续 K 线(agm -> AG0)。"""
-    for (ex, prod) in snap["by_product"]:
-        if prod.lower() == product.lower():
-            return futures_kline(prod.upper() + "0", freq)
+    key = _find_prod_key(snap, product)
+    if key:
+        return futures_kline(key[1].upper() + "0", freq)
     return futures_kline(product.upper() + "0", freq)
 
 
@@ -508,12 +517,8 @@ def search(query: str):
 #  演示数据
 
 _DEMO_BASE = {
-    "sh000001": ("上证指数", 3634.31), "sz399001": ("深证成指", 10759.14),
-    "sz399006": ("创业板指", 2348.5), "sh000688": ("科创50", 1085.2),
-    "sh000300": ("沪深300", 4236.7), "sh000905": ("中证500", 6058.3),
-    "sh000852": ("中证1000", 6180.9),
-    "sh600519": ("贵州茅台", 1536.9), "sz300750": ("宁德时代", 268.5),
-    "sz300308": ("中际旭创", 158.7), "sz002594": ("比亚迪", 352.1),
+    "sz399006": ("创业板指", 2348.5), "sh000300": ("沪深300", 4236.7), "sh000905": ("中证500", 6058.3),"sh000852": ("中证1000", 6180.9),
+    "sz300750": ("宁德时代", 268.5),"sz300308": ("中际旭创", 158.7), "sz002594": ("比亚迪", 352.1),
     "sh601899": ("紫金矿业", 21.5), "sh600036": ("招商银行", 43.6),
     "sh601318": ("中国平安", 58.9), "sz000858": ("五粮液", 132.4),
     "sz002475": ("立讯精密", 42.8), "sz300059": ("东方财富", 24.6),

@@ -186,7 +186,7 @@ function renderQuote() {
   if (!r) return;
   const k = cls(r.pct);
   $("prodTitle").textContent = r.product_name + " · " + (EX_NAME[r.exchange] || r.exchange);
-  $("prodSub").textContent = r.code.toUpperCase() + " 主连";
+  $("prodSub").textContent = r.product.toUpperCase() + "0 主连";
   $("qPrice").className = "v big " + k;
   $("qPrice").textContent = fmtP(r.price);
   $("qChg").textContent = signed(r.change) + " · " + pctStr(r.pct);
