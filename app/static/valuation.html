@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0d12">
 <title>行业估值 · 金融终端</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23131722'/><path d='M20 62 L38 44 L52 56 L80 30' stroke='%23f0b90b' stroke-width='9' fill='none' stroke-linecap='round'/></svg>">
 <link rel="stylesheet" href="/static/common.css">
@@ -19,20 +20,22 @@
   background: var(--bg3); border: 1px solid var(--line); color: var(--txt-dim);
   border-radius: 5px; padding: 4px 14px; font-size: 11.5px; cursor: pointer;
 }
+#bar button:hover { color: var(--txt-bright); border-color: var(--line2); }
 #bar button.on { color: var(--gold); border-color: var(--gold); font-weight: 700; }
 #kw {
   height: 28px; margin-left: auto; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px;
-  color: var(--txt-bright); padding: 0 10px; font-size: 12px; outline: none; width: 200px;
+  color: var(--txt-bright); padding: 0 10px; font-size: 12px; width: 200px;
 }
-#kw:focus { border-color: #3d5a80; }
+#kw:focus-visible { border-color: #5b9bd5; outline: 2px solid #5b9bd5; outline-offset: 1px; }
 
-table.tk { width: 100%; border-collapse: collapse; font-size: 12px; }
+#tblWrap { overflow-x: auto; }
+table.tk { width: 100%; min-width: 1080px; border-collapse: collapse; font-size: 12px; }
 table.tk th {
   text-align: right; color: var(--txt-dim); font-weight: 600; font-size: 11px;
   padding: 8px 12px; white-space: nowrap; user-select: none;
-  background: var(--bg2); border-bottom: 1px solid var(--line2); cursor: pointer;
+  background: var(--bg2); border-bottom: 1px solid var(--line2);
 }
-table.tk th:hover { color: var(--gold); }
+table.tk th[aria-sort="descending"], table.tk th[aria-sort="ascending"] { color: var(--gold); }
 table.tk th.l, table.tk td.l { text-align: left; }
 table.tk td { padding: 6.5px 12px; border-bottom: 1px solid rgba(31,39,53,.55); white-space: nowrap; text-align: right; }
 table.tk tr:hover td { background: rgba(42,53,71,.25); }
@@ -41,24 +44,30 @@ table.tk td.nm span { color: var(--txt-dim); font-family: var(--mono); font-size
 table.tk td.nm small { color: var(--txt-dim); font-size: 10px; margin-left: 4px; }
 .empty { color: var(--txt-dim); text-align: center; padding: 26px 0; font-size: 12.5px; }
 #foot { color: var(--txt-dim); text-align: center; font-size: 10.5px; padding-top: 16px; }
+@media (max-width: 700px) {
+  #bar { flex-wrap: wrap; }
+  #kw { margin-left: 0; width: 100%; }
+}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#wrap">跳到主内容</a>
+<h1 class="sr-only">行业估值 · 金融终端</h1>
 
 <header id="hd">
   <div class="brand">
-    <svg viewBox="0 0 100 100" width="26" height="26"><rect width="100" height="100" rx="18" fill="#1c2330"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#FF9933" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <svg viewBox="0 0 100 100" width="26" height="26" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="18" fill="#1c2330"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#FF9933" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
     <div class="brand-t">
-      <b>金融终端</b><span>FIN·TERMINAL</span>
+      <b>金融终端</b><span translate="no">FIN·TERMINAL</span>
     </div>
   </div>
   <span class="page-tag">行业估值</span>
   <span class="sub" id="updTxt">申万一级行业 · 加载中…</span>
-        <nav class="top-status">
+        <nav class="top-status" aria-label="页面导航">
     <a href="/" class="badge">首页</a>
     <a href="/review" class="badge">日报</a>
     <a href="/sectors" class="badge">板块</a>
-    <a href="/valuation" class="badge on">行业</a>
+    <a href="/valuation" class="badge on" aria-current="page">行业</a>
     <a href="/futures" class="badge">期限</a>
     <a href="/bottom" class="badge">底部</a>
     <a href="/arb" class="badge">套利</a>
@@ -69,24 +78,28 @@ table.tk td.nm small { color: var(--txt-dim); font-size: 10px; margin-left: 4px;
   </nav>
 </header>
 
-<div id="wrap">
+<main id="wrap" tabindex="-1">
   <div id="note">PE / PB 的<b>历史分位</b>越低代表估值越便宜（绿），越高越贵（红）；</div>
   <div id="bar">
     <div class="seg" id="metricSeg">
-      <button data-k="pe" class="on">PE 看估值</button>
-      <button data-k="pe_ttm">PE-TTM</button>
-      <button data-k="pb">PB</button>
+      <button type="button" data-k="pe" class="on" aria-pressed="true">PE 看估值</button>
+      <button type="button" data-k="pe_ttm" aria-pressed="false">PE-TTM</button>
+      <button type="button" data-k="pb" aria-pressed="false">PB</button>
     </div>
-    <input id="kw" type="text" autocomplete="off" placeholder="搜索行业 / 代码…">
+    <input id="kw" type="search" name="q" aria-label="搜索行业或代码" autocomplete="off" placeholder="搜索行业 / 代码…">
   </div>
   <div id="tblWrap"></div>
-  <div id="foot">24KRMB.COM · 仅供研究参考，不构成投资建议</div>
-</div>
+  <div id="foot"><span translate="no">24KRMB.COM</span> · 仅供研究参考，不构成投资建议</div>
+</main>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const cls = (p) => p > 0 ? "up" : p < 0 ? "down" : "flat";
-const pctStr = (p) => p == null ? "—" : (p > 0 ? "+" : "") + p.toFixed(2) + "%";
+const NF_PCT = new Intl.NumberFormat("zh-CN", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
+const NF2 = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const NF_INT = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 });
+const CLOCK = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const pctStr = (p) => p == null ? "—" : NF_PCT.format(p / 100);
 // 分位配色：≥70 贵(红) / ≤20 便宜(绿) / 其余正常
 const qCls = (q) => q == null ? "" : q >= 70 ? "up" : q <= 20 ? "down" : "";
 
@@ -102,7 +115,34 @@ const COLS = [
   { k: "gxl",    t: "股息率%",   q: "gxl_q",    qt: "股息率分位", inv: true },
 ];
 
-const S = { rows: [], metric: "pe", sort: null, desc: true, kw: "" };
+const Q = new URLSearchParams(location.search);
+const VALID_KEYS = new Set(COLS.flatMap((c) => c.q ? [c.k, c.q] : [c.k]).filter((k) => !["idx", "code", "name"].includes(k)));
+const S = {
+  rows: [],
+  metric: ["pe", "pe_ttm", "pb"].includes(Q.get("metric")) ? Q.get("metric") : "pe",
+  sort: VALID_KEYS.has(Q.get("sort")) ? Q.get("sort") : null,
+  desc: Q.get("desc") !== "0",
+  kw: Q.get("kw") || "",
+};
+$("kw").value = S.kw;
+
+function syncUrl() {
+  const p = new URLSearchParams();
+  if (S.metric !== "pe") p.set("metric", S.metric);
+  if (S.sort) { p.set("sort", S.sort); p.set("desc", S.desc ? "1" : "0"); }
+  if (S.kw) p.set("kw", S.kw);
+  const qs = p.toString();
+  history.replaceState(null, "", (qs ? "?" + qs : location.pathname) + location.hash);
+}
+
+function setPressed(container, active) {
+  document.querySelectorAll(`${container} button`).forEach((b) => {
+    const on = b.dataset.k === active;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+setPressed("#metricSeg", S.metric);
 
 function visible() {
   let rows = [...S.rows];
@@ -123,6 +163,7 @@ function visible() {
 }
 
 function render() {
+  const activeK = document.activeElement && document.activeElement.closest("#tblWrap") ? document.activeElement.dataset.k : null;
   const rows = visible();
   const mk = S.metric;
   const hasChg = rows.some((r) => r.chg_1m != null);
@@ -130,74 +171,88 @@ function render() {
     (S.lastDate ? " · 行情日期 " + S.lastDate : "") +
     (S.error ? " · ⚠ " + S.error : "");
   if (!rows.length) {
-    $("tblWrap").innerHTML = '<div class="empty">' + (S.error ? "数据加载失败：" + S.error : "等待后台抓取（约 30~60 秒），页面每 10 秒自动重试") + '</div>';
+    const msg = S.rows.length ? "无匹配行业，请调整搜索关键词"
+      : S.error ? "数据加载失败：" + S.error + "，每 10 秒自动重试"
+      : "等待后台抓取（约 30~60 秒），页面每 10 秒自动重试";
+    $("tblWrap").innerHTML = '<div class="empty">' + msg + '</div>';
     return;
   }
+  const sortBtn = (k, label, metricNow) => {
+    const active = S.sort === k;
+    const isLeft = COLS.some((c) => c.k === k && c.l);
+    return `<th class="${isLeft ? "l" : ""}" data-k="${k}" scope="col" aria-sort="${active ? (S.desc ? "descending" : "ascending") : "none"}"><button type="button" class="th-sort" data-k="${k}" style="${metricNow ? "color:var(--gold)" : ""}">${label}${active ? (S.desc ? " ▼" : " ▲") : ""}</button></th>`;
+  };
   let head = '<tr>';
   for (const c of COLS) {
     if (c.k === "chg_1m" && !hasChg) continue;
     const metricNow = c.k === mk || c.q === mk + "_q";
-    head += `<th class="${c.l ? "l" : ""}" data-k="${c.k}" style="${metricNow ? "color:var(--gold)" : ""}">${c.t}${S.sort === c.k ? (S.desc ? " ▼" : " ▲") : ""}</th>`;
-    if (c.q) head += `<th data-k="${c.q}" style="${metricNow ? "color:var(--gold)" : ""}">${c.qt}</th>`;
+    head += sortBtn(c.k, c.t, metricNow);
+    if (c.q) head += sortBtn(c.q, c.qt, metricNow);
   }
   head += "</tr>";
   const body = rows.map((r, i) => {
-    let tds = `<td class="l num" style="color:var(--txt-dim)">${i + 1}</td>`;
+    let tds = `<td class="l num" style="color:var(--txt-dim)">${NF_INT.format(i + 1)}</td>`;
     for (const c of COLS) {
       if (c.k === "idx") continue;
       if (c.k === "code") { tds += `<td class="l num">${r.code}</td>`; continue; }
-      if (c.k === "name") { tds += `<td class="l nm"><b>${r.name}</b>${r.count ? `<span>${r.count}家</span>` : ""}</td>`; continue; }
+      if (c.k === "name") { tds += `<td class="l nm"><b>${r.name}</b>${r.count ? `<span>${NF_INT.format(r.count)}家</span>` : ""}</td>`; continue; }
       if (c.k === "chg_1m" && !hasChg) continue;
       const v = r[c.k];
       if (c.k === "chg_1m" || c.k === "chg_1y") {
-        tds += `<td class="${cls(v)}">${pctStr(v)}</td>`;
-      } else if (c.k === "gxl") {
-        tds += `<td class="num">${v != null ? v.toFixed(2) : "—"}</td>`;
+        tds += `<td class="num ${cls(v)}">${pctStr(v)}</td>`;
       } else {
-        tds += `<td class="num">${v != null ? v.toFixed(2) : "—"}</td>`;
+        tds += `<td class="num">${v != null ? NF2.format(v) : "—"}</td>`;
       }
       if (c.q) {
         const qv = r[c.q];
         // 股息率分位高=分红回报好，用绿色表示便宜
-        tds += `<td class="num ${c.inv ? (qv >= 70 ? "down" : qv <= 20 ? "up" : "") : qCls(qv)}">${qv != null ? qv.toFixed(2) + "%" : "—"}</td>`;
+        tds += `<td class="num ${c.inv ? (qv >= 70 ? "down" : qv <= 20 ? "up" : "") : qCls(qv)}">${qv != null ? NF2.format(qv) + "%" : "—"}</td>`;
       }
     }
     return "<tr>" + tds + "</tr>";
   }).join("");
   $("tblWrap").innerHTML = `<table class="tk"><thead>${head}</thead><tbody>${body}</tbody></table>`;
-  document.querySelectorAll("#tblWrap th[data-k]").forEach((th) => {
-    th.onclick = () => {
-      const k = th.dataset.k;
+  $("tblWrap").querySelectorAll("button[data-k]").forEach((btn) => {
+    btn.onclick = () => {
+      const k = btn.dataset.k;
       if (S.sort === k) S.desc = !S.desc;
       else { S.sort = k; S.desc = true; }
+      syncUrl();
       render();
     };
   });
+  if (activeK) $("tblWrap").querySelector(`button[data-k="${CSS.escape(activeK)}"]`)?.focus({ preventScroll: true });
 }
 
 document.querySelectorAll("#metricSeg button").forEach((b) => {
   b.onclick = () => {
     S.metric = b.dataset.k;
-    document.querySelectorAll("#metricSeg button").forEach((x) => x.classList.toggle("on", x === b));
+    setPressed("#metricSeg", S.metric);
     S.sort = S.metric + "_q";
     S.desc = false;  // 分位从低到高（便宜的排前面）
+    syncUrl();
     render();
   };
 });
-$("kw").oninput = (e) => { S.kw = e.target.value.trim(); render(); };
+$("kw").oninput = (e) => { S.kw = e.target.value.trim(); syncUrl(); render(); };
 
 async function load() {
   try {
-    const d = await fetch("/api/sw/valuation").then((r) => r.json());
+    const r = await fetch("/api/sw/valuation");
+    if (!r.ok) throw new Error(r.status + " " + "/api/sw/valuation");
+    const d = await r.json();
     if (d.rows && d.rows.length) S.rows = d.rows;
     S.error = d.error || "";
     S.lastDate = d.last_date || "";
   } catch (e) { S.error = String(e.message || e); }
   render();
 }
+$("clock").textContent = CLOCK.format(new Date());
+setPressed("#metricSeg", S.metric);
+render();
 load();
 setInterval(load, 10000);
-setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false }); }, 1000);
+setInterval(() => { $("clock").textContent = CLOCK.format(new Date()); }, 1000);
 </script>
 </body>
 </html>

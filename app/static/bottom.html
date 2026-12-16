@@ -3,18 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0d12">
 <title>底部研究 · 金融终端</title>
 <link rel="stylesheet" href="/static/common.css">
 <script src="/static/lib/echarts.min.js"></script>
 <style>
 /* ---------- 页面专属：底部研究 ---------- */
-#layout { display: flex; gap: 6px; padding: 6px; height: calc(100vh - 47px); }
+#layout { display: flex; gap: 6px; padding: 6px; height: calc(100vh - 47px); height: calc(100dvh - var(--hd)); }
 
 /* 左侧功能菜单 */
 #menu { width: 210px; flex: none; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow-y: auto; }
 #menu .m-hd { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--txt-bright); font-weight: 700; letter-spacing: 1px; font-size: 12.5px; flex: none; }
 #menu .m-hd i { font-style: normal; color: var(--gold); margin-right: 6px; }
-#menu .m-item { padding: 10px 14px; color: var(--txt-dim); cursor: pointer; border-left: 2px solid transparent; font-size: 12px; transition: all .15s; flex: none; }
+#menu .m-item { display: block; width: 100%; text-align: left; padding: 10px 14px; color: var(--txt-dim); cursor: pointer; background: transparent; border: none; border-left: 2px solid transparent; font-family: inherit; line-height: inherit; font-size: 12px; transition: color .15s, background-color .15s, border-color .15s; flex: none; }
 #menu .m-item:hover { color: var(--txt-bright); background: var(--bg3); }
 #menu .m-item.on { color: var(--gold); border-left-color: var(--gold); background: rgba(240,185,11,.05); }
 #menu .m-item .d { display: block; color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
@@ -24,14 +25,14 @@
 /* 右侧主区 */
 #content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 #indexTabs { display: flex; gap: 6px; flex: none; }
-#indexTabs .tab { padding: 5px 16px; background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; color: var(--txt-dim); font-size: 12px; cursor: pointer; transition: all .15s; }
+#indexTabs .tab { padding: 5px 16px; background: var(--bg2); border: 1px solid var(--line); border-radius: 6px; color: var(--txt-dim); font-family: inherit; font-size: 12px; cursor: pointer; transition: color .15s, border-color .15s, background-color .15s; }
 #indexTabs .tab:hover { color: var(--txt-bright); }
 #indexTabs .tab.on { color: var(--gold); border-color: #5a4408; background: rgba(240,185,11,.06); }
 
 #cards { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; flex: none; }
 .card { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
 .card .k { color: var(--txt-dim); font-size: 10.5px; }
-.card .v { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+.card .v { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .card .s { color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
 #regimeCard .v { font-size: 13.5px; }
 .pctbar { height: 4px; border-radius: 2px; background: var(--bg3); margin-top: 6px; position: relative; overflow: hidden; }
@@ -46,24 +47,37 @@
 
 #extremes { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .xcard { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 11px; color: var(--txt-dim); }
-.xcard b { color: var(--txt-bright); font-family: var(--mono); font-weight: 700; font-size: 13px; margin-left: 6px; }
-.xcard .d { color: var(--txt-dim); font-size: 10px; margin-left: 6px; font-family: var(--mono); }
+.xcard b { color: var(--txt-bright); font-family: var(--mono); font-weight: 700; font-size: 13px; margin-left: 6px; font-variant-numeric: tabular-nums; }
+.xcard .d { color: var(--txt-dim); font-size: 10px; margin-left: 6px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  #layout { flex-direction: column; height: auto; min-height: calc(100dvh - var(--hd)); }
+  #menu { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  #menu .m-hd, #menu .m-foot { display: none; }
+  #menu .m-item { width: auto; flex: none; border-left: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+  #menu .m-item.on { border-left-color: transparent; border-bottom-color: var(--gold); }
+  #menu .m-item .d { display: none; }
+  #cards { grid-template-columns: repeat(2, 1fr); }
+  #extremes { grid-template-columns: repeat(2, 1fr); }
+  #chartPanel { min-height: 380px; }
+}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#layout">跳到主内容</a>
+<h1 class="sr-only">底部研究 · 金融终端</h1>
 <header id="hd">
   <div class="brand">
-    <svg class="logo" width="26" height="26" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
-    <div class="brand-t"><b>金融终端</b><span>FIN·TERMINAL</span></div>
+    <svg class="logo" width="26" height="26" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t"><b>金融终端</b><span translate="no">FIN·TERMINAL</span></div>
   </div>
   <span class="page-tag">底部研究</span>
-        <nav class="top-status">
+        <nav class="top-status" aria-label="页面导航">
     <a href="/" class="badge">首页</a>
     <a href="/review" class="badge">日报</a>
     <a href="/sectors" class="badge">板块</a>
     <a href="/valuation" class="badge">行业</a>
     <a href="/futures" class="badge">期限</a>
-    <a href="/bottom" class="badge on">底部</a>
+    <a href="/bottom" class="badge on" aria-current="page">底部</a>
     <a href="/arb" class="badge">套利</a>
     <a href="/sw" class="badge">申万</a>
     <a href="/econ" class="badge">经济</a>
@@ -72,22 +86,22 @@
   </nav>
 </header>
 
-<div id="layout">
+<main id="layout" tabindex="-1">
   <!-- 左侧功能菜单 -->
-  <aside id="menu">
-    <div class="m-hd"><i>◆</i>底部研究菜单</div>
-    <div class="m-item on" data-view="matrix">估值信号矩阵
-      <span class="d">利差分位 × PE/CAPE 分位交叉验证，识别"利率驱动的假信号"</span>
-    </div>
-    <div class="m-item" data-view="spread">股债利差
+  <aside id="menu" aria-label="底部研究菜单">
+    <h2 class="m-hd"><i>◆</i>底部研究菜单</h2>
+    <button type="button" class="m-item on" data-view="matrix" aria-pressed="true" aria-current="true">估值信号矩阵
+      <span class="d">利差分位 × PE/CAPE 分位交叉验证，识别“利率驱动的假信号”</span>
+    </button>
+    <button type="button" class="m-item" data-view="spread" aria-pressed="false">股债利差
       <span class="d">E/P − 10Y国债收益率，配合全历史分位与信号矩阵交叉验证</span>
-    </div>
-    <div class="m-item" data-view="erp">实际风险溢价
+    </button>
+    <button type="button" class="m-item" data-view="erp" aria-pressed="false">实际风险溢价
       <span class="d">ERP = E/P − (10Y − CPI同比)，用实际利率剥离通胀因素</span>
-    </div>
-    <div class="m-item" data-view="cape">席勒 CAPE
+    </button>
+    <button type="button" class="m-item" data-view="cape" aria-pressed="false">席勒 CAPE
       <span class="d">指数价格 ÷ 通胀调整后的 10 年平均盈利，抹平盈利周期；看长窗口分位</span>
-    </div>
+    </button>
     <div class="m-foot">
       <b>方法论</b><br>
       单一指标不作底部/顶部断言；<br>
@@ -102,7 +116,7 @@
 
   <!-- 右侧内容 -->
   <section id="content">
-    <div id="indexTabs"></div>
+    <div id="indexTabs" role="group" aria-label="指数选择"></div>
 
     <div id="cards">
       <div class="card" id="regimeCard"><div class="k">综合判定（分位矩阵）</div><div class="v" id="cRegime">—</div><div class="s" id="cRegimeS"></div></div>
@@ -115,10 +129,10 @@
 
     <div id="chartPanel">
       <div class="panel-hd">
-        <span class="panel-t"><i>◆</i><span id="chartTitle">股债利差</span></span>
-        <span class="panel-sub" id="chartSub">股债利差 / 实际ERP / 席勒CAPE</span>
+        <h2 class="panel-t"><i>◆</i><span id="chartTitle">股债利差</span></h2>
+        <span class="panel-sub" id="chartSub" role="status">股债利差 / 实际ERP / 席勒CAPE</span>
       </div>
-      <div id="chart"></div>
+      <div id="chart" role="img" aria-label="底部研究走势图"></div>
     </div>
 
     <div id="extremes">
@@ -128,53 +142,79 @@
       <div class="xcard" id="xMacro"></div>
     </div>
   </section>
-</div>
+</main>
 
 <script>
 const $ = (id) => document.getElementById(id);
-let DATA = null, chart = null, view = "matrix", idx = "000300";
+const Q = new URLSearchParams(location.search);
+const VIEWS = ["matrix", "spread", "erp", "cape"];
+let DATA = null, chart = null;
+let view = VIEWS.includes(Q.get("v")) ? Q.get("v") : "matrix";
+let idx = Q.get("idx") || "000300";
+const NF_FIXED = new Map();
+const nfFixed = (d) => {
+  if (!NF_FIXED.has(d)) NF_FIXED.set(d, new Intl.NumberFormat("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d }));
+  return NF_FIXED.get(d);
+};
+const NF_PCT1 = new Intl.NumberFormat("zh-CN", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const CLOCK = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+
+function syncUrl() {
+  const p = new URLSearchParams();
+  if (view !== "matrix") p.set("v", view);
+  if (idx !== "000300") p.set("idx", idx);
+  const qs = p.toString();
+  history.replaceState(null, "", (qs ? "?" + qs : location.pathname) + location.hash);
+}
 
 /* 时钟 */
-setInterval(() => { $("clock").textContent = new Date().toTimeString().slice(0, 8); }, 1000);
+$("clock").textContent = CLOCK.format(new Date());
+setInterval(() => { $("clock").textContent = CLOCK.format(new Date()); }, 1000);
 
-function fmt(v, n = 2) { return v === null || v === undefined ? "—" : Number(v).toFixed(n); }
+function fmt(v, n = 2) { return v === null || v === undefined ? "—" : nfFixed(n).format(Number(v)); }
 
 /* 分位条颜色：低=绿(便宜) 高=红(贵) 中=灰 */
 function pctColor(p) { return p <= 20 ? "#00cc99" : p >= 70 ? "#f36" : "#8b97a8"; }
 
 function render() {
   if (!DATA || !DATA.indexes || !Object.keys(DATA.indexes).length) return;
-  if (!DATA.indexes[idx]) idx = Object.keys(DATA.indexes)[0];
+  if (!DATA.indexes[idx]) { idx = Object.keys(DATA.indexes)[0]; syncUrl(); }
   const h = DATA.indexes[idx];
   const cur = h.cur;
 
-  /* 图表标题跟随当前视图 */
-  const onMenu = document.querySelector("#menu .m-item.on");
-  if (onMenu) $("chartTitle").textContent = onMenu.childNodes[0].textContent.trim();
+  /* 菜单状态 & 图表标题跟随当前视图 */
+  document.querySelectorAll("#menu .m-item").forEach(x => {
+    const on = x.dataset.view === view;
+    x.classList.toggle("on", on);
+    x.setAttribute("aria-pressed", on ? "true" : "false");
+    if (on) x.setAttribute("aria-current", "true"); else x.removeAttribute("aria-current");
+    if (on) $("chartTitle").textContent = x.childNodes[0].textContent.trim();
+  });
 
   /* 指数页签 */
+  const activeCode = document.activeElement && document.activeElement.closest("#indexTabs") ? document.activeElement.dataset.code : null;
   $("indexTabs").innerHTML = Object.keys(DATA.indexes)
-    .map(c => `<div class="tab${c === idx ? " on" : ""}" data-code="${c}">${DATA.indexes[c].name}</div>`).join("");
+    .map(c => `<button type="button" class="tab${c === idx ? " on" : ""}" data-code="${c}" aria-pressed="${c === idx}">${DATA.indexes[c].name}</button>`).join("");
+  if (activeCode) $("indexTabs").querySelector(`button[data-code="${CSS.escape(activeCode)}"]`)?.focus({ preventScroll: true });
 
   /* 摘要卡 */
-  const isMatrix = view === "matrix";
   $("cRegime").textContent = cur.regime;
   $("cRegime").className = "v " + (cur.spread_pct >= 70 && cur.pe_pct <= 30 ? "up" : cur.spread_pct <= 30 && cur.pe_pct >= 70 ? "down" : "flat");
   $("cRegimeS").textContent = cur.quality || "";
 
-  $("cSpreadPct").textContent = fmt(cur.spread_pct, 1) + "%";
+  $("cSpreadPct").textContent = NF_PCT1.format(cur.spread_pct / 100);
   $("cSpreadPct").className = "v num";
   $("barSpread").style.width = cur.spread_pct + "%";
   $("barSpread").style.background = pctColor(cur.spread_pct);
   $("cSpreadS").textContent = `当前利差 ${fmt(cur.spread)}% · E/P−10Y`;
 
-  $("cPePct").textContent = fmt(cur.pe_pct, 1) + "%";
+  $("cPePct").textContent = NF_PCT1.format(cur.pe_pct / 100);
   $("cPePct").className = "v num";
   $("barPe").style.width = cur.pe_pct + "%";
   $("barPe").style.background = pctColor(100 - cur.pe_pct);
   $("cPeS").textContent = `当前 PE ${fmt(cur.pe)} · 越低越便宜`;
 
-  $("cCapePct").textContent = fmt(cur.cape_pct, 1) + "%";
+  $("cCapePct").textContent = NF_PCT1.format(cur.cape_pct / 100);
   $("cCapePct").className = "v num";
   $("barCape").style.width = cur.cape_pct + "%";
   $("barCape").style.background = pctColor(100 - cur.cape_pct);
@@ -257,9 +297,11 @@ function renderChart(h) {
     };
   }
 
+  $("chartSub").textContent = sub;
   chart.setOption({
     backgroundColor: "transparent",
     animation: false,
+    aria: { enabled: true },
     tooltip: {
       trigger: "axis", backgroundColor: "#161c26", borderColor: "#2a3547",
       textStyle: { color: "#c8d3e0", fontSize: 11 },
@@ -303,10 +345,8 @@ const VIEW_SUBS = {
 };
 document.querySelectorAll("#menu .m-item").forEach(el => {
   el.addEventListener("click", () => {
-    document.querySelectorAll("#menu .m-item").forEach(x => x.classList.remove("on"));
-    el.classList.add("on");
     view = el.dataset.view;
-    $("chartTitle").textContent = el.childNodes[0].textContent.trim();
+    syncUrl();
     $("chartSub").textContent = VIEW_SUBS[view];
     render();
   });
@@ -317,18 +357,23 @@ $("indexTabs").addEventListener("click", (e) => {
   const t = e.target.closest(".tab");
   if (!t) return;
   idx = t.dataset.code;
+  syncUrl();
   render();
 });
 
 /* 数据加载 */
 function load() {
-  fetch("/api/bottom/erp").then(r => r.json()).then(d => {
+  fetch("/api/bottom/erp").then(r => {
+    if (!r.ok) throw new Error(r.status + " /api/bottom/erp");
+    return r.json();
+  }).then(d => {
     if (d.error || !d.indexes || !Object.keys(d.indexes).length) {
       $("chartSub").textContent = "数据加载失败：" + (d.error || "后台首次抓取中，请稍后刷新（约需 1-2 分钟）");
       return;
     }
-    DATA = d; render();
-  }).catch(() => { $("chartSub").textContent = "网络错误，请刷新重试"; });
+    DATA = d;
+    render();
+  }).catch((e) => { $("chartSub").textContent = "数据加载失败：" + e.message + "，稍后自动重试"; });
 }
 load();
 setInterval(load, 600000);

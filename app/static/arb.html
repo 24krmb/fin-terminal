@@ -3,18 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0d12">
 <title>套利策略 · 金融终端</title>
 <link rel="stylesheet" href="/static/common.css">
 <script src="/static/lib/echarts.min.js"></script>
 <style>
 /* ---------- 页面专属：套利策略 ---------- */
-#layout { display: flex; gap: 6px; padding: 6px; height: calc(100vh - 47px); }
+#layout { display: flex; gap: 6px; padding: 6px; height: calc(100vh - 47px); height: calc(100dvh - var(--hd)); }
 
 /* 左侧策略菜单 */
 #menu { width: 230px; flex: none; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow-y: auto; }
 #menu .m-hd { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--txt-bright); font-weight: 700; letter-spacing: 1px; font-size: 12.5px; flex: none; }
 #menu .m-hd i { font-style: normal; color: var(--gold); margin-right: 6px; }
-#menu .m-item { padding: 10px 14px; color: var(--txt-dim); cursor: pointer; border-left: 2px solid transparent; font-size: 12px; transition: all .15s; flex: none; }
+#menu .m-item { display: block; width: 100%; text-align: left; padding: 10px 14px; color: var(--txt-dim); cursor: pointer; background: transparent; border: none; border-left: 2px solid transparent; font-family: inherit; line-height: inherit; font-size: 12px; transition: color .15s, background-color .15s, border-color .15s; flex: none; }
 #menu .m-item:hover { color: var(--txt-bright); background: var(--bg3); }
 #menu .m-item.on { color: var(--gold); border-left-color: var(--gold); background: rgba(240,185,11,.05); }
 #menu .m-item .d { display: block; color: var(--txt-dim); font-size: 10px; margin-top: 2px; line-height: 1.4; }
@@ -40,23 +41,36 @@
 .xcard { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 11px; color: var(--txt-dim); }
 .xcard b { color: var(--txt-bright); font-family: var(--mono); font-weight: 700; font-size: 13px; margin-left: 6px; }
 .xcard .d { color: var(--txt-dim); font-size: 10px; margin-left: 6px; font-family: var(--mono); }
+@media (max-width: 900px) {
+  #layout { flex-direction: column; height: auto; min-height: calc(100dvh - var(--hd)); }
+  #menu { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  #menu .m-hd { display: none; }
+  #menu .m-item { width: auto; flex: none; border-left: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+  #menu .m-item.on { border-left-color: transparent; border-bottom-color: var(--gold); }
+  #menu .m-item .d { display: none; }
+  #cards { grid-template-columns: repeat(2, 1fr); }
+  #extremes { grid-template-columns: repeat(2, 1fr); }
+  #chartPanel { min-height: 360px; }
+}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#layout">跳到主内容</a>
+<h1 class="sr-only">套利策略 · 金融终端</h1>
 <header id="hd">
   <div class="brand">
-    <svg class="logo" width="26" height="26" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
-    <div class="brand-t"><b>金融终端</b><span>FIN·TERMINAL</span></div>
+    <svg class="logo" width="26" height="26" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t"><b>金融终端</b><span translate="no">FIN·TERMINAL</span></div>
   </div>
   <span class="page-tag">套利策略</span>
-        <nav class="top-status">
+        <nav class="top-status" aria-label="页面导航">
     <a href="/" class="badge">首页</a>
     <a href="/review" class="badge">日报</a>
     <a href="/sectors" class="badge">板块</a>
     <a href="/valuation" class="badge">行业</a>
     <a href="/futures" class="badge">期限</a>
     <a href="/bottom" class="badge">底部</a>
-    <a href="/arb" class="badge on">套利</a>
+    <a href="/arb" class="badge on" aria-current="page">套利</a>
     <a href="/sw" class="badge">申万</a>
     <a href="/econ" class="badge">经济</a>
     <a href="/news" class="badge">7×24</a>
@@ -64,40 +78,40 @@
   </nav>
 </header>
 
-<div id="layout">
+<main id="layout" tabindex="-1">
   <!-- 左侧策略菜单 -->
-  <aside id="menu">
-    <div class="m-hd"><i>◆</i>套利价差菜单</div>
-    <div class="m-item on" data-view="hc_ss">热卷-不锈钢
+  <aside id="menu" aria-label="套利策略菜单">
+    <h2 class="m-hd"><i>◆</i>套利价差菜单</h2>
+    <button type="button" class="m-item on" data-view="hc_ss" aria-pressed="true" aria-current="true">热卷-不锈钢
       <span class="d">碳钢/不锈钢部分替代，比价偏离后回归</span>
-    </div>
-    <div class="m-item" data-view="sa_fg">玻璃生产利润
+    </button>
+    <button type="button" class="m-item" data-view="sa_fg" aria-pressed="false">玻璃生产利润
       <span class="d">1吨玻璃耗0.2吨纯碱，价差≈玻璃厂毛利</span>
-    </div>
-    <div class="m-item" data-view="lh">养殖利润
+    </button>
+    <button type="button" class="m-item" data-view="lh" aria-pressed="false">养殖利润
       <span class="d">生猪减饲料成本，养殖毛利代理</span>
-    </div>
-    <div class="m-item" data-view="jm_j">炼焦利润
+    </button>
+    <button type="button" class="m-item" data-view="jm_j" aria-pressed="false">炼焦利润
       <span class="d">1.32吨焦煤炼1吨焦炭，焦化厂加工利润</span>
-    </div>
-    <div class="m-item" data-view="mto">MTO 利润
+    </button>
+    <button type="button" class="m-item" data-view="mto" aria-pressed="false">MTO 利润
       <span class="d">3吨甲醇产1吨烯烃，甲醇制烯烃利润</span>
-    </div>
-    <div class="m-item" data-view="cu_al">铜铝比价
+    </button>
+    <button type="button" class="m-item" data-view="cu_al" aria-pressed="false">铜铝比价
       <span class="d">铜铝替代效应，比价围绕均衡区间波动</span>
-    </div>
-    <div class="m-item" data-view="rb_i">螺矿比
+    </button>
+    <button type="button" class="m-item" data-view="rb_i" aria-pressed="false">螺矿比
       <span class="d">矿占钢材成本约一半，比值=钢厂利润方向</span>
-    </div>
-    <div class="m-item" data-view="steel">钢厂利润
+    </button>
+    <button type="button" class="m-item" data-view="steel" aria-pressed="false">钢厂利润
       <span class="d">螺纹减铁矿焦成本，盘面炼钢利润</span>
-    </div>
-    <div class="m-item" data-view="crush">压榨利润
+    </button>
+    <button type="button" class="m-item" data-view="crush" aria-pressed="false">压榨利润
       <span class="d">大豆压榨产出比，油厂压榨毛利</span>
-    </div>
-    <div class="m-item" data-view="crack">裂解利润
+    </button>
+    <button type="button" class="m-item" data-view="crack" aria-pressed="false">裂解利润
       <span class="d">原油折吨后减燃料油系，炼化利润代理</span>
-    </div>
+    </button>
   </aside>
 
   <!-- 右侧内容 -->
@@ -111,10 +125,10 @@
 
     <div id="chartPanel">
       <div class="panel-hd">
-        <span class="panel-t"><i>◆</i><span id="chartTitle">价差走势</span></span>
-        <span class="panel-sub" id="chartSub"></span>
+        <h2 class="panel-t"><i>◆</i><span id="chartTitle">价差走势</span></h2>
+        <span class="panel-sub" id="chartSub" role="status"></span>
       </div>
-      <div id="chart"></div>
+      <div id="chart" role="img" aria-label="套利价差走势图"></div>
     </div>
 
     <div id="extremes">
@@ -124,35 +138,62 @@
       <div class="xcard" id="x4">—</div>
     </div>
   </section>
-</div>
+</main>
 
 <script>
 const $ = (id) => document.getElementById(id);
 let DATA = null, chart = null, view = new URLSearchParams(location.search).get("v") || "hc_ss";
+const NF_FIXED = new Map();
+const nfFixed = (d) => {
+  if (!NF_FIXED.has(d)) NF_FIXED.set(d, new Intl.NumberFormat("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d }));
+  return NF_FIXED.get(d);
+};
+const NF_INT = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 });
+const NF_SIGNED = new Map();
+const nfSigned = (d) => {
+  if (!NF_SIGNED.has(d)) NF_SIGNED.set(d, new Intl.NumberFormat("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d, signDisplay: "exceptZero" }));
+  return NF_SIGNED.get(d);
+};
+const NF_PCT1 = new Intl.NumberFormat("zh-CN", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const CLOCK = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+
+function syncUrl() {
+  const p = new URLSearchParams(location.search);
+  if (view) p.set("v", view); else p.delete("v");
+  const qs = p.toString();
+  history.replaceState(null, "", (qs ? "?" + qs : location.pathname) + location.hash);
+}
 
 /* 时钟（与首页一致） */
-setInterval(() => {
-  const d = new Date();
-  $("clock").textContent = [d.getHours(), d.getMinutes(), d.getSeconds()]
-    .map((x) => String(x).padStart(2, "0")).join(":");
-}, 1000);
+$("clock").textContent = CLOCK.format(new Date());
+setInterval(() => { $("clock").textContent = CLOCK.format(new Date()); }, 1000);
 
-fetch("/api/arb").then(r => r.json()).then(d => {
-  DATA = d;
-  renderMenu();
-  render();
-  setInterval(render, 30000);
-});
+async function load() {
+  try {
+    const r = await fetch("/api/arb");
+    if (!r.ok) throw new Error(r.status + " /api/arb");
+    DATA = await r.json();
+    renderMenu();
+    render();
+  } catch (e) {
+    $("chartSub").textContent = "数据加载失败：" + e.message + "，30 秒后自动重试";
+  }
+}
+load();
+setInterval(load, 30000);
 
 function renderMenu() {
   const s = DATA.series || {};
+  if (!s[view]) { view = Object.keys(s)[0] || ""; syncUrl(); }
   document.querySelectorAll("#menu .m-item").forEach(el => {
     const k = el.dataset.view;
     el.style.display = s[k] ? "" : "none";
-    el.onclick = () => { view = k; renderMenu(); render(); };
-    el.classList.toggle("on", k === view);
+    el.onclick = () => { view = k; syncUrl(); renderMenu(); render(); };
+    const on = k === view;
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+    if (on) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
   });
-  if (!s[view]) view = Object.keys(s)[0] || "";
 }
 
 const PCT = (v, arr) => arr.length ? (arr.filter(x => x <= v).length / arr.length * 100) : null;
@@ -176,7 +217,7 @@ function render() {
 
   const z = h.z;
   $("c2k").textContent = "Z-score（30 日窗口）";
-  $("c2v").textContent = z == null ? "—" : (z > 0 ? "+" : "") + fmt(z);
+  $("c2v").textContent = z == null ? "—" : nfSigned(Math.abs(z) < 10 ? 2 : 1).format(z);
   $("c2v").style.color = zColor(z);
   $("c2s").textContent = z == null ? "" :
     Math.abs(z) >= 2 ? "|z| ≥ 2 · 显著偏离，统计套利关注区" :
@@ -188,7 +229,7 @@ function render() {
   $("c3s").textContent = "样本 " + n + " 个交易日 · 均值口径随合约结构漂移";
 
   $("c4k").textContent = "历史分位（当前在区间内的位置）";
-  $("c4v").textContent = pct == null ? "—" : pct.toFixed(1) + "%";
+  $("c4v").textContent = pct == null ? "—" : NF_PCT1.format(pct / 100);
   $("c4v").style.color = "";
   $("c4bar").style.width = (pct || 0) + "%";
   $("c4bar").style.background = pctColor(pct);
@@ -199,15 +240,16 @@ function render() {
   const avg = h.v.reduce((a, b) => a + b, 0) / n;
   $("x1").innerHTML = "历史最低<b>" + fmt(h.min) + "</b><span class='d'>" + fmtDate(h.dates[loIdx]) + "</span>";
   $("x2").innerHTML = "历史最高<b>" + fmt(h.max) + "</b><span class='d'>" + fmtDate(h.dates[hiIdx]) + "</span>";
-  $("x3").innerHTML = "全样本均值<b>" + fmt(+avg.toFixed(2)) + "</b>";
-  $("x4").innerHTML = "偏离均值<b>" + (cur - avg >= 0 ? "+" : "") + (+(cur - avg).toFixed(2)) + "</b>";
+  $("x3").innerHTML = "全样本均值<b>" + fmt(avg) + "</b>";
+  $("x4").innerHTML = "偏离均值<b>" + nfSigned(2).format(cur - avg) + "</b>";
 
   renderChart(h);
 }
 
 function fmt(x) {
   if (x == null) return "—";
-  return (x % 1 === 0 && Math.abs(x) >= 100) ? x.toLocaleString("en-US") : (+x).toFixed(Math.abs(x) < 10 ? 2 : 1);
+  if (x % 1 === 0 && Math.abs(x) >= 100) return NF_INT.format(x);
+  return nfFixed(Math.abs(x) < 10 ? 2 : 1).format(x);
 }
 
 function renderChart(h) {
@@ -234,14 +276,16 @@ function renderChart(h) {
     });
   }
   h.legs.forEach((leg, i) => {
-    const nm = leg.sym.replace("0", "") + (leg.w != null && leg.w < 0 ? "(腿)" : "(腿)");
+    const nm = leg.sym.replace("0", "") + "(腿)";
     series.push({
       name: nm, type: "line", data: leg.series, showSymbol: false, z: 3, yAxisIndex: 1,
       lineStyle: { color: legColors[i % legColors.length], width: 1, opacity: .6 },
       itemStyle: { color: legColors[i % legColors.length] },
     });
   });
+  $("chartSub").textContent = sub;
   chart.setOption({
+    aria: { enabled: true },
     tooltip: { trigger: "axis", axisPointer: { type: "cross", label: { backgroundColor: "#161c26" } } },
     legend: { top: 6, textStyle: { color: "#7d8b9e", fontSize: 11 }, itemWidth: 14 },
     grid: { left: 56, right: 56, top: 40, bottom: 64 },

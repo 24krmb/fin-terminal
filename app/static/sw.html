@@ -3,18 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0d12">
 <title>申万指数 · 金融终端</title>
 <link rel="stylesheet" href="/static/common.css">
 <script src="/static/lib/echarts.min.js"></script>
 <style>
 /* ---------- 页面专属：申万指数 ---------- */
-#layout { display: flex; gap: 6px; padding: 6px; height: calc(100vh - 47px); }
+#layout { display: flex; gap: 6px; padding: 6px; height: calc(100vh - 47px); height: calc(100dvh - var(--hd)); }
 
 /* 左侧分类菜单 */
 #menu { width: 210px; flex: none; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow-y: auto; }
 #menu .m-hd { padding: 10px 14px; border-bottom: 1px solid var(--line); color: var(--txt-bright); font-weight: 700; letter-spacing: 1px; font-size: 12.5px; flex: none; }
 #menu .m-hd i { font-style: normal; color: var(--gold); margin-right: 6px; }
-#menu .m-item { padding: 11px 14px; color: var(--txt-dim); cursor: pointer; border-left: 2px solid transparent; font-size: 12px; transition: all .15s; flex: none; }
+#menu .m-item { display: block; width: 100%; text-align: left; padding: 11px 14px; color: var(--txt-dim); cursor: pointer; background: transparent; border: none; border-left: 2px solid transparent; font-family: inherit; line-height: inherit; font-size: 12px; transition: color .15s, background-color .15s, border-color .15s; flex: none; }
 #menu .m-item:hover { color: var(--txt-bright); background: var(--bg3); }
 #menu .m-item.on { color: var(--gold); border-left-color: var(--gold); background: rgba(240,185,11,.05); }
 #menu .m-item .d { display: block; color: var(--txt-dim); font-size: 10px; margin-top: 2px; }
@@ -24,7 +25,7 @@
 #cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; flex: none; }
 .card { background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
 .card .k { color: var(--txt-dim); font-size: 10.5px; }
-.card .v { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); }
+.card .v { font-size: 17px; font-weight: 700; margin-top: 2px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .card .s { color: var(--txt-dim); font-size: 10px; margin-top: 2px; }
 
 #split { flex: 1; min-height: 0; display: flex; gap: 6px; }
@@ -34,16 +35,19 @@
 .panel-t { color: var(--txt-bright); font-size: 12.5px; font-weight: 700; letter-spacing: 1px; }
 .panel-t i { font-style: normal; color: var(--gold); margin-right: 6px; }
 .panel-sub { color: var(--txt-dim); font-size: 10.5px; }
-#swSearch { width: 150px; height: 24px; background: var(--bg3); border: 1px solid var(--line); border-radius: 5px; color: var(--txt-bright); padding: 0 8px; font-size: 11px; outline: none; }
-#swSearch:focus { border-color: #3d5a80; }
+#swSearch { width: 150px; height: 28px; background: var(--bg3); border: 1px solid var(--line); border-radius: 5px; color: var(--txt-bright); padding: 0 8px; font-size: 11px; }
+#swSearch:focus-visible { border-color: #5b9bd5; outline: 2px solid #5b9bd5; outline-offset: 1px; }
 #tableWrap { flex: 1; overflow-y: auto; }
 #tableWrap table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-#tableWrap th { text-align: right; color: var(--txt-dim); font-weight: 400; font-size: 10px; padding: 6px 10px; position: sticky; top: 0; background: var(--bg2); cursor: pointer; white-space: nowrap; }
+#tableWrap th { text-align: right; color: var(--txt-dim); font-weight: 400; font-size: 10px; padding: 0; position: sticky; top: 0; z-index: 2; background: var(--bg2); white-space: nowrap; }
+#tableWrap th .th-sort { display: block; width: 100%; padding: 6px 10px; text-align: inherit; }
+#tableWrap th[aria-sort="descending"], #tableWrap th[aria-sort="ascending"] { color: var(--gold); }
 #tableWrap th:nth-child(-n+2) { text-align: left; }
-#tableWrap td { padding: 6px 10px; text-align: right; white-space: nowrap; border-top: 1px solid rgba(42,53,71,.4); }
+#tableWrap td { padding: 6px 10px; text-align: right; white-space: nowrap; border-top: 1px solid rgba(42,53,71,.4); font-variant-numeric: tabular-nums; }
 #tableWrap td:nth-child(-n+2) { text-align: left; }
 #tableWrap tbody tr { cursor: pointer; }
-#tableWrap tbody tr:hover td { background: var(--bg3); }
+#tableWrap tbody tr:hover td, #tableWrap tbody tr:focus-visible td { background: var(--bg3); }
+#tableWrap tbody tr:focus-visible { outline: 2px solid #5b9bd5; outline-offset: -2px; }
 #tableWrap tbody tr.sel td { background: #1a2130; }
 #tableWrap td.nm b { color: var(--txt-bright); margin-right: 6px; font-weight: 600; }
 #tableWrap td.code { color: var(--txt-dim); font-family: var(--mono); font-size: 10.5px; }
@@ -52,16 +56,33 @@
 #chartMsg { position: absolute; display: flex; align-items: center; justify-content: center; color: var(--txt-dim); font-size: 12px; }
 .up { color: var(--up, #f36); }
 .down { color: var(--down, #0c9); }
+@media (max-width: 900px) {
+  #layout { flex-direction: column; height: auto; min-height: calc(100dvh - var(--hd)); }
+  #menu { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  #menu .m-hd { display: none; }
+  #menu .m-item { width: auto; flex: none; border-left: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+  #menu .m-item.on { border-left-color: transparent; border-bottom-color: var(--gold); }
+  #menu .m-item .d { display: none; }
+  #cards { grid-template-columns: repeat(2, 1fr); }
+  #split { flex-direction: column; }
+  #tablePanel { min-height: 320px; max-height: 50vh; }
+  #chartPanel { min-height: 340px; }
+  #swSearch { width: 100%; }
+  .panel-hd { flex-wrap: wrap; gap: 6px; }
+  #chart { inset: 8px 4px 8px; }
+}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#layout">跳到主内容</a>
+<h1 class="sr-only">申万指数 · 金融终端</h1>
 <header id="hd">
   <div class="brand">
-    <svg class="logo" width="26" height="26" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
-    <div class="brand-t"><b>金融终端</b><span>FIN·TERMINAL</span></div>
+    <svg class="logo" width="26" height="26" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t"><b>金融终端</b><span translate="no">FIN·TERMINAL</span></div>
   </div>
   <span class="page-tag">申万指数</span>
-        <nav class="top-status">
+        <nav class="top-status" aria-label="页面导航">
     <a href="/" class="badge">首页</a>
     <a href="/review" class="badge">日报</a>
     <a href="/sectors" class="badge">板块</a>
@@ -69,31 +90,31 @@
     <a href="/futures" class="badge">期限</a>
     <a href="/bottom" class="badge">底部</a>
     <a href="/arb" class="badge">套利</a>
-    <a href="/sw" class="badge on">申万</a>
+    <a href="/sw" class="badge on" aria-current="page">申万</a>
     <a href="/econ" class="badge">经济</a>
     <a href="/news" class="badge">7×24</a>
     <span class="clock" id="clock">--:--:--</span>
   </nav>
 </header>
 
-<div id="layout">
-  <aside id="menu">
-    <div class="m-hd"><i>◆</i>申万指数分类</div>
-    <div class="m-item on" data-view="market">市场表征
+<main id="layout" tabindex="-1">
+  <aside id="menu" aria-label="申万指数分类">
+    <h2 class="m-hd"><i>◆</i>申万指数分类</h2>
+    <button type="button" class="m-item on" data-view="market" aria-pressed="true" aria-current="true">市场表征
       <span class="d">申万50/中小/300 等规模基准</span>
-    </div>
-    <div class="m-item" data-view="l1">一级行业
+    </button>
+    <button type="button" class="m-item" data-view="l1" aria-pressed="false">一级行业
       <span class="d">31 个申万一级，含 PE/PB/股息</span>
-    </div>
-    <div class="m-item" data-view="style">风格指数
+    </button>
+    <button type="button" class="m-item" data-view="style" aria-pressed="false">风格指数
       <span class="d">规模/市盈率/市净率/股价系列</span>
-    </div>
-    <div class="m-item" data-view="broad">大类风格指数
+    </button>
+    <button type="button" class="m-item" data-view="broad" aria-pressed="false">大类风格指数
       <span class="d">周期/先进制造/消费等六大板块</span>
-    </div>
-    <div class="m-item" data-view="jinchuang">金创指数
+    </button>
+    <button type="button" class="m-item" data-view="jinchuang" aria-pressed="false">金创指数
       <span class="d">新质生产力/华夏理财定制系列</span>
-    </div>
+    </button>
   </aside>
 
   <section id="content">
@@ -107,64 +128,126 @@
     <div id="split">
       <div class="panel" id="tablePanel">
         <div class="panel-hd">
-          <span class="panel-t"><i>◆</i><span id="tableTitle">指数列表</span></span>
-          <input id="swSearch" type="text" autocomplete="off" placeholder="搜索代码/名称…">
+          <h2 class="panel-t"><i>◆</i><span id="tableTitle">指数列表</span></h2>
+          <input id="swSearch" type="search" name="q" aria-label="搜索指数代码或名称" autocomplete="off" placeholder="搜索代码/名称…">
         </div>
-        <div id="tableWrap"></div>
+        <div id="tableWrap"><div style="color:var(--txt-dim);padding:16px;font-size:12px">加载中…</div></div>
       </div>
       <div class="panel" id="chartPanel">
         <div class="panel-hd">
-          <span class="panel-t"><i>◆</i><span id="chartTitle">指数走势</span></span>
-          <span class="panel-sub" id="chartSub"></span>
+          <h2 class="panel-t"><i>◆</i><span id="chartTitle">指数走势</span></h2>
+          <span class="panel-sub" id="chartSub" role="status"></span>
         </div>
         <div style="position:relative;flex:1;min-height:0">
-          <div id="chart"></div>
-          <div id="chartMsg" style="inset:0;display:none;position:absolute"></div>
+          <div id="chart" role="img" aria-label="申万指数走势图"></div>
+          <div id="chartMsg" role="status" style="inset:0;display:none;position:absolute"></div>
         </div>
       </div>
     </div>
   </section>
-</div>
+</main>
 
 <script>
 const $ = (id) => document.getElementById(id);
-let DATA = null, chart = null, view = new URLSearchParams(location.search).get("v") || "market", selCode = null, sortKey = "pct", sortAsc = false, kw = "";
+const Q = new URLSearchParams(location.search);
+const VIEWS = ["market", "l1", "style", "broad", "jinchuang"];
+let DATA = null, chart = null;
+let view = VIEWS.includes(Q.get("v")) ? Q.get("v") : "market";
+let selCode = Q.get("code") || null;
+let sortKey = Q.get("sort") || "pct";
+let sortAsc = Q.get("asc") === "1";
+let kw = Q.get("kw") || "";
+let retryTimer = null;
+const CLOCK = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const NF_FIXED = new Map();
+const nfFixed = (d) => {
+  if (!NF_FIXED.has(d)) NF_FIXED.set(d, new Intl.NumberFormat("zh-CN", { minimumFractionDigits: d, maximumFractionDigits: d }));
+  return NF_FIXED.get(d);
+};
+const NF_PCT = new Intl.NumberFormat("zh-CN", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: "exceptZero" });
+const NF_INT = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 });
+const NF_1 = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+$("swSearch").value = kw;
 
-setInterval(() => {
-  const d = new Date();
-  $("clock").textContent = [d.getHours(), d.getMinutes(), d.getSeconds()]
-    .map((x) => String(x).padStart(2, "0")).join(":");
-}, 1000);
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 
-fetch("/api/sw").then(r => r.json()).then(d => { DATA = d; render(); });
+function syncUrl() {
+  const p = new URLSearchParams();
+  if (view !== "market") p.set("v", view);
+  if (selCode) p.set("code", selCode);
+  if (sortKey !== "pct") p.set("sort", sortKey);
+  if (sortAsc) p.set("asc", "1");
+  if (kw) p.set("kw", kw);
+  const qs = p.toString();
+  history.replaceState(null, "", (qs ? "?" + qs : location.pathname) + location.hash);
+}
+
+$("clock").textContent = CLOCK.format(new Date());
+setInterval(() => { $("clock").textContent = CLOCK.format(new Date()); }, 1000);
+
+async function load() {
+  try {
+    const r = await fetch("/api/sw");
+    if (!r.ok) throw new Error(r.status + " /api/sw");
+    const d = await r.json();
+    if (!d || !d.data) throw new Error(d && d.error ? d.error : "数据格式异常");
+    DATA = d;
+    $("chartSub").textContent = "";
+    render();
+  } catch (e) {
+    const msg = "数据加载失败：" + e.message + "，稍后自动重试";
+    $("chartSub").textContent = msg;
+    $("tableWrap").innerHTML = `<div style="color:var(--txt-dim);padding:16px;font-size:12px">${esc(msg)}</div>`;
+    if (!retryTimer) retryTimer = setTimeout(() => { retryTimer = null; load(); }, 15000);
+  }
+}
+load();
 window.addEventListener("resize", () => chart && chart.resize());
 
 const cls = (p) => p == null ? "" : p > 0 ? "up" : p < 0 ? "down" : "";
-const fmt = (v, d = 2) => v == null ? "—" : (+v).toFixed(d);
-const fmtPct = (p) => p == null ? "—" : (p > 0 ? "+" : "") + (+p).toFixed(2) + "%";
-const fmtAmt = (v) => v == null ? "—" : v >= 1e4 ? (v / 1e4).toFixed(1) + "万" : (+v).toFixed(0);
+const fmt = (v, d = 2) => v == null ? "—" : nfFixed(d).format(+v);
+const fmtPct = (p) => p == null ? "—" : NF_PCT.format((+p) / 100);
+const fmtAmt = (v) => v == null ? "—" : v >= 1e4 ? NF_1.format(v / 1e4) + "万" : NF_INT.format(+v);
 
 /* 分类数据统一入口：全部走表格模式 */
 function catRows() {
   if (!DATA || !DATA.data) return { name: "", rows: [], cols: COLS };
   const d = DATA.data;
-  if (d.tables[view]) return { name: d.tables[view].name, rows: d.tables[view].rows, cols: COLS };
+  if (d.tables && d.tables[view]) return { name: d.tables[view].name, rows: d.tables[view].rows, cols: COLS };
   const sec = d[view] || {};
   return { name: sec.name || "", rows: sec.rows || [], cols: BROAD_COLS };
 }
 
 function render() {
+  if (!DATA || !DATA.data) return;
+  const available = [];
   document.querySelectorAll("#menu .m-item").forEach(el => {
     const k = el.dataset.view;
-    const has = DATA && DATA.data && (
-      (DATA.data.tables[k] && DATA.data.tables[k].rows.length) ||
+    const has = !!((DATA.data.tables && DATA.data.tables[k] && DATA.data.tables[k].rows.length) ||
       (DATA.data[k] && DATA.data[k].rows && DATA.data[k].rows.length));
     el.style.display = has ? "" : "none";
-    el.onclick = () => { view = k; selCode = null; kw = ""; sortKey = "pct"; sortAsc = false; $("swSearch").value = ""; render(); };
-    el.classList.toggle("on", k === view);
+    if (has) available.push(k);
+    el.onclick = () => {
+      view = k; selCode = null; kw = ""; sortKey = "pct"; sortAsc = false;
+      $("swSearch").value = "";
+      syncUrl();
+      render();
+    };
+    const on = k === view;
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  if (available.length && !available.includes(view)) { view = available[0]; syncUrl(); }
+  document.querySelectorAll("#menu .m-item").forEach(el => {
+    const on = el.dataset.view === view;
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+    if (on) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
   });
   const c = catRows();
-  $("tableTitle").textContent = c.name + " · " + c.rows.length + " 个指数";
+  $("tableTitle").textContent = c.name + " · " + NF_INT.format(c.rows.length) + " 个指数";
   renderTable(c);
   renderSummary(c);
 }
@@ -178,9 +261,9 @@ function renderSummary(c) {
   $("c1v").style.color = "#f0b90b";
   $("c1s").textContent = "收盘口径 · " + dt;
   $("c2k").textContent = "上涨 / 下跌";
-  $("c2v").textContent = rows.length ? up + " / " + dn : "—";
+  $("c2v").textContent = rows.length ? NF_INT.format(up) + " / " + NF_INT.format(dn) : "—";
   $("c2v").style.color = up >= dn ? "var(--up,#f36)" : "var(--down,#0c9)";
-  $("c2s").textContent = rows.length + " 个指数";
+  $("c2s").textContent = NF_INT.format(rows.length) + " 个指数";
   const best = rows.slice().sort((a, b) => b.pct - a.pct)[0];
   const worst = rows.slice().sort((a, b) => a.pct - b.pct)[0];
   $("c3k").textContent = "领涨";
@@ -198,15 +281,15 @@ function renderSummary(c) {
 /* ---------- 表格分类 ---------- */
 /* 大类风格 / 金创：字段与表格分类不同，用专属列集 */
 const BROAD_COLS = [
-  ["name", "指数名称", (r) => `<td class="nm"><b>${r.name}</b></td>`],
-  ["code", "代码", (r) => `<td class="code">${r.code}</td>`],
+  ["name", "指数名称", (r) => `<td class="nm"><b>${esc(r.name)}</b></td>`],
+  ["code", "代码", (r) => `<td class="code">${esc(r.code)}</td>`],
   ["close", "收盘", (r) => `<td class="num">${fmt(r.close)}</td>`],
   ["pct", "日涨跌", (r) => `<td class="num ${cls(r.pct)}">${fmtPct(r.pct)}</td>`],
   ["year_pct", "年涨跌", (r) => `<td class="num ${cls(r.year_pct)}">${fmtPct(r.year_pct)}</td>`],
 ];
 const COLS = [
-  ["name", "指数名称", (r) => `<td class="nm"><b>${r.name}</b></td>`],
-  ["code", "代码", (r) => `<td class="code">${r.code}</td>`],
+  ["name", "指数名称", (r) => `<td class="nm"><b>${esc(r.name)}</b></td>`],
+  ["code", "代码", (r) => `<td class="code">${esc(r.code)}</td>`],
   ["close", "收盘", (r) => `<td class="num">${fmt(r.close)}</td>`],
   ["pct", "日涨跌", (r) => `<td class="num ${cls(r.pct)}">${fmtPct(r.pct)}</td>`],
   ["turnover", "换手率", (r) => `<td class="num">${r.turnover == null ? "—" : fmt(r.turnover) + "%"}</td>`],
@@ -220,32 +303,48 @@ const COLS = [
 function renderTable(c) {
   const cols = c.cols;
   if (!cols.find(x => x[0] === sortKey)) { sortKey = "pct"; sortAsc = false; }
+  const ae = document.activeElement;
+  const activeSort = ae && ae.closest("#tableWrap") && ae.closest("th") ? ae.dataset.k : null;
+  const activeRow = ae && ae.closest("#tableWrap") && ae.closest("tr[data-code]") ? ae.closest("tr[data-code]").dataset.code : null;
   const kwL = kw.toLowerCase();
-  let rows = c.rows.filter(r => !kwL || r.name.toLowerCase().includes(kwL) || r.code.includes(kw));
-  const col = cols.find(x => x[0] === sortKey) || cols[3];
+  let rows = c.rows.filter(r => !kwL || (r.name || "").toLowerCase().includes(kwL) || (r.code || "").includes(kw));
   rows = rows.filter(r => r[sortKey] != null).sort((a, b) => (sortAsc ? 1 : -1) * (a[sortKey] - b[sortKey]))
     .concat(rows.filter(r => r[sortKey] == null));
   $("tableWrap").innerHTML = `<table><thead><tr>` +
-    cols.map(([k, n]) => `<th data-k="${k}">${n}${sortKey === k ? (sortAsc ? " ▲" : " ▼") : ""}</th>`).join("") +
+    cols.map(([k, n]) => {
+      const active = sortKey === k;
+      return `<th data-k="${k}" scope="col" aria-sort="${active ? (sortAsc ? "ascending" : "descending") : "none"}"><button type="button" class="th-sort" data-k="${k}">${n}${active ? (sortAsc ? " ▲" : " ▼") : ""}</button></th>`;
+    }).join("") +
     `</tr></thead><tbody>` +
-    (rows.map((r) => `<tr data-code="${r.code}" class="${selCode === r.code ? "sel" : ""}">` +
+    (rows.map((r) => `<tr data-code="${esc(r.code)}" tabindex="0" class="${selCode === r.code ? "sel" : ""}">` +
       cols.map(([, , td]) => td(r)).join("") + `</tr>`).join("") ||
-      `<tr><td colspan="${cols.length}" style="color:var(--txt-dim);padding:16px">无匹配指数</td></tr>`) +
+      `<tr><td colspan="${cols.length}" style="color:var(--txt-dim);padding:16px">无匹配指数，请调整搜索关键词</td></tr>`) +
     `</tbody></table>`;
-  $("tableWrap").querySelectorAll("th").forEach(th => th.onclick = () => {
-    const k = th.dataset.k;
+  $("tableWrap").querySelectorAll("button[data-k]").forEach(btn => btn.onclick = () => {
+    const k = btn.dataset.k;
     if (sortKey === k) sortAsc = !sortAsc; else { sortKey = k; sortAsc = false; }
+    syncUrl();
     renderTable(catRows());
   });
-  $("tableWrap").querySelectorAll("tr[data-code]").forEach(tr => tr.onclick = () => {
+  const selectRow = (tr) => {
     selCode = tr.dataset.code;
+    syncUrl();
     renderTable(catRows());
     loadTrend(selCode, c.rows.find(r => r.code === selCode));
+  };
+  $("tableWrap").querySelectorAll("tr[data-code]").forEach(tr => {
+    tr.onclick = () => selectRow(tr);
+    tr.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectRow(tr); }
+    };
   });
+  if (activeSort) $("tableWrap").querySelector(`button[data-k="${CSS.escape(activeSort)}"]`)?.focus({ preventScroll: true });
+  else if (activeRow) $("tableWrap").querySelector(`tr[data-code="${CSS.escape(activeRow)}"]`)?.focus({ preventScroll: true });
   /* 默认选中第一行 */
   if (!selCode && rows.length) {
     selCode = rows[0].code;
-    $("tableWrap").querySelector(`tr[data-code="${selCode}"]`)?.classList.add("sel");
+    syncUrl();
+    $("tableWrap").querySelector(`tr[data-code="${CSS.escape(selCode)}"]`)?.classList.add("sel");
     loadTrend(selCode, rows[0]);
   }
 }
@@ -257,11 +356,14 @@ function hideMsg() { $("chartMsg").style.display = "none"; }
 async function loadTrend(code, row) {
   hideMsg();
   $("chartTitle").textContent = (row ? row.name : code) + " · 近 500 日走势";
+  $("chartSub").textContent = "加载走势中…";
   try {
-    const r = await fetch("/api/sw/trend?code=" + code);
-    if (!r.ok) throw new Error(r.status);
+    const r = await fetch("/api/sw/trend?code=" + encodeURIComponent(code));
+    if (!r.ok) throw new Error(r.status + " /api/sw/trend");
     const t = await r.json();
+    if (!t || !t.close || !t.close.length) throw new Error((t && t.error) || "暂无走势数据");
     drawTrend(t, row);
+    $("chartSub").textContent = "近 500 日" + (t.last_date ? " · 数据日期 " + t.last_date : "");
     $("c1k").textContent = row ? row.name + "（最新收盘）" : "最新收盘";
     $("c1v").textContent = row && row.close != null ? fmt(row.close) : fmt(t.close ? t.close[t.close.length - 1] : null);
     $("c1v").style.color = "#f0b90b";
@@ -280,7 +382,8 @@ async function loadTrend(code, row) {
     $("c4s").textContent = "近 500 日";
   } catch (e) {
     if (chart) chart.clear();
-    showMsg("走势加载失败：" + e.message + "（部分定制指数未公开日线）");
+    $("chartSub").textContent = "走势加载失败";
+    showMsg("走势加载失败：" + e.message + "，可切换其他指数或稍后重试（部分定制指数未公开日线）");
     $("c1k").textContent = row ? row.name + "（最新收盘）" : "最新收盘";
     $("c1v").textContent = fmt(row && row.close);
     $("c1v").style.color = "#f0b90b";
@@ -296,6 +399,7 @@ function drawTrend(t, row) {
   const pct = t.chg_1y >= 0 ? "#f36" : "#0c9";
   chart.setOption({
     animation: false,
+    aria: { enabled: true },
     tooltip: { trigger: "axis", backgroundColor: "#161c26", borderColor: "#2a3547",
       textStyle: { color: "#c8d3e0", fontSize: 11 },
       formatter: (ps) => { const i = ps[0].dataIndex;
@@ -318,6 +422,12 @@ function drawTrend(t, row) {
     ],
   }, true);
 }
+
+$("swSearch").oninput = (e) => {
+  kw = e.target.value.trim();
+  syncUrl();
+  if (DATA && DATA.data) renderTable(catRows());
+};
 </script>
 </body>
 </html>

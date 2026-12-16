@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0a0d12">
 <title>7×24 快讯 · 金融终端</title>
 <link rel="stylesheet" href="/static/common.css">
 <style>
 /* ---------- 页面专属：7×24 快讯 ---------- */
-#layout { display: flex; flex-direction: column; gap: 6px; padding: 6px; height: calc(100vh - 47px); }
+#layout { display: flex; flex-direction: column; gap: 6px; padding: 6px; height: calc(100vh - 47px); height: calc(100dvh - var(--hd)); }
 
 #feedPanel { flex: 1; min-height: 0; background: var(--bg2); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
 .panel-hd { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; gap: 8px; flex-wrap: wrap; }
@@ -17,23 +18,23 @@
 
 /* 工具栏 */
 #toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-#kw { width: 180px; height: 24px; background: var(--bg3); border: 1px solid var(--line); border-radius: 5px; color: var(--txt-bright); padding: 0 8px; font-size: 11px; outline: none; }
-#kw:focus { border-color: #3d5a80; }
-.chip { padding: 3px 10px; border-radius: 20px; border: 1px solid var(--line); color: var(--txt-dim); font-size: 11px; cursor: pointer; user-select: none; transition: all .15s; }
+#kw { width: 180px; height: 24px; background: var(--bg3); border: 1px solid var(--line); border-radius: 5px; color: var(--txt-bright); padding: 0 8px; font-size: 11px; }
+#kw:focus-visible { border-color: #5b9bd5; outline: 2px solid #5b9bd5; outline-offset: 1px; }
+.chip { padding: 3px 10px; border-radius: 20px; border: 1px solid var(--line); background: transparent; color: var(--txt-dim); font-family: inherit; font-size: 11px; cursor: pointer; user-select: none; transition: color .15s, border-color .15s, background-color .15s; }
 .chip:hover { color: var(--txt-bright); border-color: var(--line2); }
 .chip.on { color: var(--gold); border-color: var(--gold); background: rgba(240,185,11,.08); }
 .chip.focus-chip.on { color: var(--up, #f36); border-color: var(--up, #f36); background: rgba(255,51,102,.08); }
 
 /* 快讯列表 */
 #feed { flex: 1; overflow-y: auto; }
-.frow { display: flex; gap: 10px; padding: 8px 14px; border-bottom: 1px solid rgba(42,53,71,.4); align-items: flex-start; }
+.frow { display: flex; gap: 10px; padding: 8px 14px; border-bottom: 1px solid rgba(42,53,71,.4); align-items: flex-start; content-visibility: auto; contain-intrinsic-size: auto 64px; }
 .frow:hover { background: var(--bg3); }
-.frow .tm { flex: none; color: var(--gold); font-family: var(--mono); font-size: 11.5px; padding-top: 2px; width: 40px; }
+.frow .tm { flex: none; color: var(--gold); font-family: var(--mono); font-size: 11.5px; padding-top: 2px; width: 58px; font-variant-numeric: tabular-nums; }
 .frow .bd { flex: 1; min-width: 0; }
 .frow .tags { display: flex; gap: 5px; margin-bottom: 3px; flex-wrap: wrap; }
 .tagchip { font-size: 9.5px; padding: 1px 7px; border-radius: 3px; background: rgba(61,90,128,.35); color: #9fb3cc; }
 .tagchip.hot { background: rgba(255,51,102,.15); color: var(--up, #f36); font-weight: 700; }
-.frow .txt { color: var(--txt); font-size: 12.5px; line-height: 1.65; word-break: break-all; }
+.frow .txt { color: var(--txt); font-size: 12.5px; line-height: 1.65; overflow-wrap: anywhere; }
 .frow.focus { border-left: 3px solid var(--up, #f36); background: rgba(255,51,102,.04); }
 .frow.focus .txt { color: var(--txt-bright); font-weight: 600; }
 .frow .meta { margin-top: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
@@ -44,16 +45,23 @@
 #more:hover { background: rgba(240,185,11,.06); }
 #more:disabled { color: var(--txt-dim); cursor: default; }
 .up { color: var(--up, #f36); }
+@media (max-width: 700px) {
+  #kw { width: 100%; }
+  #toolbar { width: 100%; }
+  .frow { gap: 8px; padding: 8px 10px; }
+}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#layout">跳到主内容</a>
+<h1 class="sr-only">7×24 快讯 · 金融终端</h1>
 <header id="hd">
   <div class="brand">
-    <svg class="logo" width="26" height="26" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
-    <div class="brand-t"><b>金融终端</b><span>FIN·TERMINAL</span></div>
+    <svg class="logo" width="26" height="26" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="18" fill="#131722"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#f0b90b" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <div class="brand-t"><b>金融终端</b><span translate="no">FIN·TERMINAL</span></div>
   </div>
   <span class="page-tag">7×24 快讯</span>
-        <nav class="top-status">
+        <nav class="top-status" aria-label="页面导航">
     <a href="/" class="badge">首页</a>
     <a href="/review" class="badge">日报</a>
     <a href="/sectors" class="badge">板块</a>
@@ -63,35 +71,56 @@
     <a href="/arb" class="badge">套利</a>
     <a href="/sw" class="badge">申万</a>
     <a href="/econ" class="badge">经济</a>
-    <a href="/news" class="badge on">7×24</a>
+    <a href="/news" class="badge on" aria-current="page">7×24</a>
     <span class="clock" id="clock">--:--:--</span>
   </nav>
 </header>
 
-<div id="layout">
+<main id="layout" tabindex="-1">
   <div id="feedPanel">
     <div class="panel-hd">
-      <span class="panel-t"><i>◆</i>7×24 全球直播</span>
+      <h2 class="panel-t"><i>◆</i>7×24 全球直播</h2>
       <div id="toolbar">
-        <input id="kw" type="text" autocomplete="off" placeholder="搜索关键词…">
-        <span class="chip on" id="tagAll" data-tag="">全部</span>
-        <span class="chip focus-chip" id="focusOnly">只看焦点</span>
+        <input id="kw" type="search" name="q" aria-label="搜索快讯关键词" autocomplete="off" placeholder="搜索关键词…">
+        <button type="button" class="chip on" id="tagAll" data-tag="" aria-pressed="true">全部</button>
+        <button type="button" class="chip focus-chip" id="focusOnly" aria-pressed="false">只看焦点</button>
       </div>
     </div>
     <div id="feed"><div class="empty">加载中…</div></div>
-    <button id="more">加载更多 ▾</button>
+    <button type="button" id="more">加载更多 ▾</button>
   </div>
-</div>
+</main>
 
 <script>
 const $ = (id) => document.getElementById(id);
-let ALL = [], page = 1, totalPage = 1, tag = "", kw = "", focusOnly = false;
-let loading = false, countdown = 30;
+const Q = new URLSearchParams(location.search);
+let ALL = [], page = 1, totalPage = 1;
+let tag = Q.get("tag") || "";
+let kw = (Q.get("kw") || "").trim().toLowerCase();
+let focusOnly = Q.get("focus") === "1";
+let loading = false, countdown = 30, loadError = "";
+const CLOCK = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 
+$("kw").value = kw;
+$("focusOnly").classList.toggle("on", focusOnly);
+$("focusOnly").setAttribute("aria-pressed", focusOnly ? "true" : "false");
+
+function syncUrl() {
+  const p = new URLSearchParams();
+  if (tag) p.set("tag", tag);
+  if (kw) p.set("kw", kw);
+  if (focusOnly) p.set("focus", "1");
+  const qs = p.toString();
+  history.replaceState(null, "", (qs ? "?" + qs : location.pathname) + location.hash);
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+$("clock").textContent = CLOCK.format(new Date());
 setInterval(() => {
-  const d = new Date();
-  $("clock").textContent = [d.getHours(), d.getMinutes(), d.getSeconds()]
-    .map((x) => String(x).padStart(2, "0")).join(":");
+  $("clock").textContent = CLOCK.format(new Date());
   countdown -= 1;
   if (countdown <= 0) { countdown = 30; refresh(); }
 }, 1000);
@@ -99,11 +128,19 @@ setInterval(() => {
 async function refresh() {
   try {
     const r = await fetch("/api/flash?page=1&size=50");
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) throw new Error(r.status + " /api/flash");
     const d = await r.json();
-    merge(d.rows);
+    loadError = "";
+    merge(d.rows || []);
+    totalPage = d.total_page || totalPage;
     render();
-  } catch (e) { /* 刷新失败静默，保留现有内容 */ }
+  } catch (e) {
+    if (!ALL.length) {
+      loadError = "快讯加载失败：" + e.message + "，稍后自动重试";
+      render();
+    }
+    /* 刷新失败保留现有内容 */
+  }
 }
 
 function merge(rows) {
@@ -119,13 +156,20 @@ async function loadMore() {
   try {
     page += 1;
     const r = await fetch(`/api/flash?page=${page}&size=50`);
+    if (!r.ok) throw new Error(r.status + " /api/flash");
     const d = await r.json();
     totalPage = d.total_page || totalPage;
     const before = ALL.length;
     merge(d.rows || []);
     render();
     if (ALL.length === before) { page -= 1; }   // 没有新内容则回退页码
-  } catch (e) { page -= 1; }
+  } catch (e) {
+    page -= 1;
+    loading = false;
+    $("more").textContent = "加载失败，点击重试";
+    $("more").disabled = false;
+    return;
+  }
   loading = false;
   $("more").textContent = page >= totalPage ? "没有更多了" : "加载更多 ▾";
   $("more").disabled = page >= totalPage;
@@ -134,57 +178,73 @@ async function loadMore() {
 /* 标签动态生成筛选 chips */
 function buildTagChips() {
   const cnt = {};
-  for (const r of ALL) for (const t of r.tags) cnt[t] = (cnt[t] || 0) + 1;
+  for (const r of ALL) for (const t of (r.tags || [])) cnt[t] = (cnt[t] || 0) + 1;
   const bar = $("toolbar");
+  const activeTag = document.activeElement && document.activeElement.closest("#toolbar") ? document.activeElement.dataset.tag : null;
   bar.querySelectorAll(".chip[data-tag]").forEach(el => { if (el.id !== "tagAll") el.remove(); });
   const tags = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  $("tagAll").classList.toggle("on", tag === "");
+  $("tagAll").setAttribute("aria-pressed", tag === "" ? "true" : "false");
+  $("tagAll").textContent = "全部" + (ALL.length ? " " + new Intl.NumberFormat("zh-CN").format(ALL.length) : "");
   for (const t of tags) {
-    const el = document.createElement("span");
+    const el = document.createElement("button");
+    el.type = "button";
     el.className = "chip" + (tag === t ? " on" : "");
     el.dataset.tag = t;
-    el.textContent = t + " " + cnt[t];
-    el.onclick = () => { tag = t; buildTagChips(); render(); };
+    el.setAttribute("aria-pressed", tag === t ? "true" : "false");
+    el.textContent = t + " " + new Intl.NumberFormat("zh-CN").format(cnt[t]);
+    el.onclick = () => { tag = t; syncUrl(); buildTagChips(); render(); };
     bar.appendChild(el);
   }
-  $("tagAll").classList.toggle("on", tag === "");
+  if (activeTag !== null) bar.querySelector(`.chip[data-tag="${CSS.escape(activeTag)}"]`)?.focus({ preventScroll: true });
 }
 
 function match(r) {
   if (focusOnly && !r.focus) return false;
   if (tag && !(r.tags || []).includes(tag)) return false;
-  if (kw && !(r.text.toLowerCase().includes(kw) || (r.stocks || []).some(s => s.key.toLowerCase().includes(kw)))) return false;
+  if (kw && !((r.text || "").toLowerCase().includes(kw) || (r.stocks || []).some(s => (s.key || "").toLowerCase().includes(kw)))) return false;
   return true;
 }
 
 function render() {
   const rows = ALL.filter(match);
-  if (!rows.length) { $("feed").innerHTML = '<div class="empty">无匹配快讯</div>'; }
-  else {
+  if (!rows.length) {
+    const msg = !ALL.length && loadError ? loadError : (!ALL.length ? "加载中…" : "无匹配快讯，请调整筛选条件");
+    $("feed").innerHTML = `<div class="empty">${esc(msg)}</div>`;
+  } else {
     $("feed").innerHTML = rows.map(r => `
-      <div class="frow${r.focus ? " focus" : ""}">
-        <span class="tm">${r.time}</span>
+      <article class="frow${r.focus ? " focus" : ""}">
+        <time class="tm">${esc(r.time)}</time>
         <div class="bd">
-          <div class="tags">${(r.tags || []).map(t => `<span class="tagchip${t === "焦点" ? " hot" : ""}">${t}</span>`).join("")}</div>
-          <div class="txt">${r.text}</div>
-          ${(r.stocks && r.stocks.length) ? `<div class="meta">${r.stocks.map(s => `<span class="stk">${s.key}·${s.symbol}</span>`).join("")}</div>` : ""}
+          <div class="tags">${(r.tags || []).map(t => `<span class="tagchip${t === "焦点" ? " hot" : ""}">${esc(t)}</span>`).join("")}</div>
+          <div class="txt">${esc(r.text)}</div>
+          ${(r.stocks && r.stocks.length) ? `<div class="meta">${r.stocks.map(s => `<span class="stk">${esc(s.key)}·${esc(s.symbol)}</span>`).join("")}</div>` : ""}
         </div>
-      </div>`).join("");
+      </article>`).join("");
   }
   $("more").textContent = page >= totalPage ? "没有更多了" : "加载更多 ▾";
   $("more").disabled = page >= totalPage;
   buildTagChips();
 }
 
-$("kw").oninput = (e) => { kw = e.target.value.trim().toLowerCase(); render(); };
-$("focusOnly").onclick = () => { focusOnly = !focusOnly; $("focusOnly").classList.toggle("on", focusOnly); render(); };
-$("tagAll").onclick = () => { tag = ""; buildTagChips(); render(); };
+let kwTimer = null;
+$("kw").oninput = (e) => {
+  kw = e.target.value.trim().toLowerCase();
+  syncUrl();
+  clearTimeout(kwTimer);
+  kwTimer = setTimeout(render, 120);
+};
+$("focusOnly").onclick = () => {
+  focusOnly = !focusOnly;
+  $("focusOnly").classList.toggle("on", focusOnly);
+  $("focusOnly").setAttribute("aria-pressed", focusOnly ? "true" : "false");
+  syncUrl();
+  render();
+};
+$("tagAll").onclick = () => { tag = ""; syncUrl(); buildTagChips(); render(); };
 $("more").onclick = loadMore;
 
-fetch("/api/flash?page=1&size=50").then(r => r.json()).then(d => {
-  merge(d.rows || []);
-  totalPage = d.total_page || 1;
-  render();
-}).catch(() => { $("feed").innerHTML = '<div class="empty">快讯加载失败，稍后自动重试</div>'; });
+refresh();
 </script>
 </body>
 </html>

@@ -3,25 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0d12">
 <title>A股·期货 24KRMB本地金融终端</title>
 <link rel="stylesheet" href="/static/terminal.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23131722'/><path d='M20 62 L38 44 L52 56 L80 30' stroke='%23f0b90b' stroke-width='9' fill='none' stroke-linecap='round'/></svg>">
 </head>
 <body>
+<a class="skip-link" href="#grid">跳到主内容</a>
+<h1 class="sr-only">A股·期货 24KRMB 本地金融终端</h1>
 
 <header id="topbar">
   <div class="brand">
-    <svg viewBox="0 0 100 100" width="26" height="26"><rect width="100" height="100" rx="18" fill="#1c2330"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#FF9933" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
+    <svg viewBox="0 0 100 100" width="26" height="26" aria-hidden="true" focusable="false"><rect width="100" height="100" rx="18" fill="#1c2330"/><path d="M20 62 L38 44 L52 56 L80 30" stroke="#FF9933" stroke-width="9" fill="none" stroke-linecap="round"/></svg>
     <div class="brand-t">
-      <b>金融终端</b><span>FIN·TERMINAL</span>
+      <b>金融终端</b><span translate="no">FIN·TERMINAL</span>
     </div>
   </div>
   <div class="searchbox">
-    <input id="searchInput" type="text" autocomplete="off" placeholder="搜索股票：代码/名称，回车加入自选">
-    <div id="searchDrop" class="search-drop"></div>
+    <input id="searchInput" type="search" name="q" role="combobox" aria-label="搜索股票" aria-expanded="false" aria-controls="searchDrop" aria-autocomplete="list" autocomplete="off" placeholder="搜索股票：代码 / 名称，如 600519…">
+    <div id="searchDrop" class="search-drop" role="listbox" aria-label="搜索结果"></div>
   </div>
-        <nav class="top-status">
-    <a href="/" class="badge on">首页</a>
+        <nav class="top-status" aria-label="页面导航">
+    <a href="/" class="badge on" aria-current="page">首页</a>
     <a href="/review" class="badge">日报</a>
     <a href="/sectors" class="badge">板块</a>
     <a href="/valuation" class="badge">行业</a>
@@ -45,7 +48,7 @@
       <span class="down" id="brDown">—</span>
       <span class="sep">/</span>
       <span class="flat" id="brFlat">—</span>
-      <div class="breadth-bar"><div id="brBarUp"></div><div id="brBarFlat"></div><div id="brBarDown"></div></div>
+      <div class="breadth-bar" aria-hidden="true"><div id="brBarUp"></div><div id="brBarFlat"></div><div id="brBarDown"></div></div>
     </div>
     <div class="amounts">
       <span class="lbl">两市成交</span><b id="totalAmount">—</b>
@@ -53,28 +56,28 @@
   </div>
 </section>
 
-<main id="grid">
+<main id="grid" tabindex="-1">
   <!-- 左列：板块 -->
   <div class="col col-sector">
     <div class="panel">
       <div class="panel-hd">
-        <span class="panel-t">板块热力</span>
+        <h2 class="panel-t">板块热力</h2>
         <div class="seg" id="sectorSeg">
-          <button data-k="industry" class="on">行业</button>
-          <button data-k="concept">概念</button>
+          <button type="button" data-k="industry" class="on" aria-pressed="true">行业</button>
+          <button type="button" data-k="concept" aria-pressed="false">概念</button>
         </div>
       </div>
       <div class="panel-bd" id="sectorTreemap"></div>
     </div>
     <div class="panel">
       <div class="panel-hd">
-        <span class="panel-t sm">榜单</span>
+        <h2 class="panel-t sm">榜单</h2>
         <div class="seg seg-sm" id="rankSeg">
-          <button data-k="sector" class="on">板块</button>
-          <button data-k="gainers">涨幅</button>
-          <button data-k="losers">跌幅</button>
-          <button data-k="amount">成交</button>
-          <button data-k="turnover">换手</button>
+          <button type="button" data-k="sector" class="on" aria-pressed="true">板块</button>
+          <button type="button" data-k="gainers" aria-pressed="false">涨幅</button>
+          <button type="button" data-k="losers" aria-pressed="false">跌幅</button>
+          <button type="button" data-k="amount" aria-pressed="false">成交</button>
+          <button type="button" data-k="turnover" aria-pressed="false">换手</button>
         </div>
       </div>
       <div class="panel-bd scroll" id="sectorList"></div>
@@ -85,19 +88,19 @@
   <div class="col col-center">
     <div class="panel">
       <div class="panel-hd">
-        <span class="panel-t">自选行情</span>
+        <h2 class="panel-t">自选行情</h2>
         <span class="panel-sub">点击行查看分时/K线 · 盘中约4秒刷新</span>
       </div>
       <div class="panel-bd scroll" id="watchWrap"></div>
     </div>
     <div class="panel grow">
       <div class="panel-hd">
-        <span class="panel-t" id="detailTitle">个股详情</span>
+        <h2 class="panel-t" id="detailTitle">个股详情</h2>
         <div class="seg" id="chartSeg">
-          <button data-k="minute" class="on">分时</button>
-          <button data-k="day">日K</button>
-          <button data-k="week">周K</button>
-          <button data-k="month">月K</button>
+          <button type="button" data-k="minute" class="on" aria-pressed="true">分时</button>
+          <button type="button" data-k="day" aria-pressed="false">日K</button>
+          <button type="button" data-k="week" aria-pressed="false">周K</button>
+          <button type="button" data-k="month" aria-pressed="false">月K</button>
         </div>
       </div>
       <div class="detail-quote" id="detailQuote"></div>
@@ -109,7 +112,7 @@
   <div class="col col-fut">
     <div class="panel">
       <div class="panel-hd">
-        <span class="panel-t">期货主力全景</span>
+        <h2 class="panel-t">期货主力全景</h2>
         <span class="panel-sub" id="futUpdated"></span>
       </div>
       <div class="seg seg-wrap" id="futTabs"></div>
@@ -117,11 +120,11 @@
     </div>
     <div class="panel grow">
       <div class="panel-hd">
-        <span class="panel-t" id="termTitle">期限结构</span>
+        <h2 class="panel-t" id="termTitle">期限结构</h2>
         <div class="seg" id="futChartSeg">
-          <button data-k="term" class="on">期限结构</button>
-          <button data-k="day">日K</button>
-          <button data-k="5m">5分钟</button>
+          <button type="button" data-k="term" class="on" aria-pressed="true">期限结构</button>
+          <button type="button" data-k="day" aria-pressed="false">日K</button>
+          <button type="button" data-k="5m" aria-pressed="false">5分钟</button>
         </div>
       </div>
       <div class="panel-bd" id="futChart"></div>
@@ -131,24 +134,28 @@
 
 <section id="bottom">
   <div class="panel">
-    <div class="panel-hd"><span class="panel-t">7×24 资讯快讯</span><span class="panel-sub">全球直播</span></div>
+    <div class="panel-hd"><h2 class="panel-t">7×24 资讯快讯</h2><span class="panel-sub">全球直播</span></div>
     <div class="panel-bd scroll" id="newsList"></div>
   </div>
   <div class="panel">
-    <div class="panel-hd"><span class="panel-t">价格预警</span><span class="panel-sub">触发后弹窗提示 · 本地持久化</span></div>
-    <div class="alert-form" id="alertForm">
-      <select id="alertTarget"></select>
-      <select id="alertField">
+    <div class="panel-hd"><h2 class="panel-t">价格预警</h2><span class="panel-sub">触发后弹窗提示 · 本地持久化</span></div>
+    <form class="alert-form" id="alertForm" aria-label="添加价格预警">
+      <label class="sr-only" for="alertTarget">预警标的</label>
+      <select id="alertTarget" name="alertTarget"></select>
+      <label class="sr-only" for="alertField">预警字段</label>
+      <select id="alertField" name="alertField">
         <option value="price">现价</option>
         <option value="pct">涨跌幅%</option>
       </select>
-      <select id="alertOp">
+      <label class="sr-only" for="alertOp">比较条件</label>
+      <select id="alertOp" name="alertOp">
         <option value=">=">≥</option>
         <option value="<=">≤</option>
       </select>
-      <input id="alertValue" type="number" step="any" placeholder="数值">
-      <button id="alertAdd">添加</button>
-    </div>
+      <label class="sr-only" for="alertValue">预警数值</label>
+      <input id="alertValue" name="alertValue" type="number" step="any" inputmode="decimal" required placeholder="如 10.50…">
+      <button type="submit" id="alertAdd">添加预警</button>
+    </form>
     <div class="alert-body">
       <div class="alert-rules scroll" id="alertRules"></div>
       <div class="alert-trig scroll" id="alertTrig"></div>
@@ -158,10 +165,10 @@
 
 <footer id="statusbar">
   <span id="stTime">数据时间 —</span>
-  <span class="st-right">24KRMB.COM 温馨提示：仅供研究参考，不构成投资建议，不可用于商业</span>
+  <span class="st-right"><span translate="no">24KRMB.COM</span> 温馨提示：仅供研究参考，不构成投资建议，不可用于商业</span>
 </footer>
 
-<div id="toasts"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
 
 <script src="/static/lib/echarts.min.js"></script>
 <script src="/static/app.js?v=2"></script>
