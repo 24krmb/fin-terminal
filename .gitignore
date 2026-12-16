@@ -11,9 +11,6 @@ venv/
 # Local runtime state (watchlist / alerts / triggered events)
 data/
 
-# Agent scratch and local notes
-.workbuddy/
-
 # Env files and logs
 .env
 *.log
@@ -23,4 +20,7 @@ data/
 Thumbs.db
 .idea/
 .vscode/
+
+# Agent scratch and local notes
+.workbuddy/
 .opencode/
