@@ -697,8 +697,8 @@ def sw_valuation_fallback():
 
 # ------------------------------------------------------------- 底部研究：股债利差 / 风险溢价(ERP) / 席勒CAPE
 
-_ERP_INDEXES = [("000300", "沪深300"), ("000905", "中证500"), ("000016", "上证50"),
-                ("000852", "中证1000"), ("000001", "上证指数")]
+_ERP_INDEXES = [("000300", "沪深300"), ("000905", "中证500"), ("000906", "中证800"),
+                ("000016", "上证50"), ("000852", "中证1000"), ("000001", "上证指数")]
 _CSINDEX_PERF = ("https://www.csindex.com.cn/csindex-home/perf/index-perf"
                  "?indexCode={code}&startDate={sd}&endDate={ed}")
 _EM_TREASURY_URL = "https://datacenter.eastmoney.com/api/data/get"
