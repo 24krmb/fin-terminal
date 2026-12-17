@@ -232,11 +232,36 @@ function render() {
   const nm = DATA.indexes[idx].name;
   $("xSpread").innerHTML = `${nm} 利差 <b>${fmt(cur.spread)}%</b><span class="d">15年区间 ${fmt(h.extreme.spread_min)}~${fmt(h.extreme.spread_max)}%</span>`;
   $("xCape").innerHTML = `${nm} CAPE <b>${fmt(cur.cape)}</b><span class="d">区间 ${fmt(h.extreme.cape_min)}~${fmt(h.extreme.cape_max)}</span>`;
-  $("xMean").innerHTML = `利差均值 <b>${fmt(h.extreme.spread_mean)}%</b><span class="d">当前偏离 ${fmt(cur.spread - h.extreme.spread_mean)}pct</span>`;
+  const bands = spreadBands(h);
+  $("xMean").innerHTML = `利差均值 <b>${fmt(h.extreme.spread_mean)}%</b><span class="d">当前偏离 ${fmt(cur.spread - h.extreme.spread_mean)}pct${bands ? " · 近10年 ±1.618σ " + fmt(bands.lower1618) + "~" + fmt(bands.upper1618) + "% · ±2σ " + fmt(bands.lower) + "~" + fmt(bands.upper) + "% · 90/10分位 " + fmt(bands.p90) + "/" + fmt(bands.p10) + "%" : ""}</span>`;
   const rf = DATA.rf_last || {}, cpi = DATA.cpi_last || {};
   $("xMacro").innerHTML = `10Y国债 <b>${fmt(rf.value, 3)}%</b><span class="d">${rf.date || ""} · CPI ${fmt(cpi.yoy, 1)}%(${cpi.month || ""})</span>`;
 
   renderChart(h);
+}
+
+/* 分位数（线性插值） */
+function percentile(sorted, p) {
+  if (!sorted.length) return null;
+  const idx = (sorted.length - 1) * p / 100;
+  const lo = Math.floor(idx), hi = Math.ceil(idx);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+}
+
+/* 股债利差均值 ±1.618σ / ±2σ 与 10/90 分位（按图表区间 ~10 年样本计算） */
+function spreadBands(h) {
+  const vals = (h.spread || []).map(Number).filter((v) => Number.isFinite(v));
+  if (!vals.length) return null;
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const std = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
+  if (!Number.isFinite(mean) || !Number.isFinite(std)) return null;
+  const sorted = [...vals].sort((a, b) => a - b);
+  return {
+    mean, std,
+    upper: mean + 2 * std, lower: mean - 2 * std,
+    upper1618: mean + 1.618 * std, lower1618: mean - 1.618 * std,
+    p90: percentile(sorted, 90), p10: percentile(sorted, 10),
+  };
 }
 
 function renderChart(h) {
@@ -245,10 +270,38 @@ function renderChart(h) {
   const series = [];
   let sub = "";
   if (view === "matrix") {
-    sub = "利差(左轴) vs PE(右轴反向：低=便宜)。两者同时极端才构成强信号，背离即弱信号";
+    sub = "利差(左轴) vs PE(右轴反向：低=便宜) · 虚线=均值±1.618σ/±2σ · 点线=10/90分位（近10年）";
+    const bands = spreadBands(h);
+    const spreadSeries = { name: "股债利差", type: "line", data: h.spread, showSymbol: false, z: 5,
+      lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" } };
+    if (bands) {
+      spreadSeries.markLine = {
+        silent: true, symbol: "none",
+        data: [
+          { yAxis: bands.upper, lineStyle: { color: "#f36", type: "dashed", width: 1 },
+            label: { color: "#f36", fontSize: 10, position: "insideEndTop", formatter: "+2σ " + fmt(bands.upper) } },
+          { yAxis: bands.upper1618, lineStyle: { color: "#ff9933", type: "dashed", width: 1 },
+            label: { color: "#ff9933", fontSize: 10, position: "insideEndTop", formatter: "+1.618σ " + fmt(bands.upper1618) } },
+          { yAxis: bands.mean, lineStyle: { color: "#7d8b9e", type: "dashed", width: 1 },
+            label: { color: "#7d8b9e", fontSize: 10, position: "insideEndTop", formatter: "均值 " + fmt(bands.mean) } },
+          { yAxis: bands.lower1618, lineStyle: { color: "#ff9933", type: "dashed", width: 1 },
+            label: { color: "#ff9933", fontSize: 10, position: "insideEndBottom", formatter: "−1.618σ " + fmt(bands.lower1618) } },
+          { yAxis: bands.lower, lineStyle: { color: "#0c9", type: "dashed", width: 1 },
+            label: { color: "#0c9", fontSize: 10, position: "insideEndBottom", formatter: "−2σ " + fmt(bands.lower) } },
+          { yAxis: bands.p90, lineStyle: { color: "#c084fc", type: "dotted", width: 1 },
+            label: { color: "#c084fc", fontSize: 10, position: "insideStartTop", backgroundColor: "rgba(16,20,28,.72)", padding: [1, 4], borderRadius: 2, formatter: "90分位 " + fmt(bands.p90) } },
+          { yAxis: bands.p10, lineStyle: { color: "#c084fc", type: "dotted", width: 1 },
+            label: { color: "#c084fc", fontSize: 10, position: "insideStartBottom", backgroundColor: "rgba(16,20,28,.72)", padding: [1, 4], borderRadius: 2, formatter: "10分位 " + fmt(bands.p10) } },
+        ],
+      };
+      spreadSeries.markArea = {
+        silent: true,
+        itemStyle: { color: "rgba(240,185,11,.05)" },
+        data: [[{ yAxis: bands.lower }, { yAxis: bands.upper }]],
+      };
+    }
     series.push(
-      { name: "股债利差", type: "line", data: h.spread, showSymbol: false, z: 5,
-        lineStyle: { color: "#f0b90b", width: 2 }, itemStyle: { color: "#f0b90b" } },
+      spreadSeries,
       { name: "PE(右轴)", type: "line", data: h.pe, showSymbol: false, z: 3, yAxisIndex: 1,
         lineStyle: { color: "#4d9fff", width: 1.2, opacity: .85 }, itemStyle: { color: "#4d9fff" } },
     );
@@ -338,7 +391,7 @@ function renderChart(h) {
 
 /* 左侧菜单切换 */
 const VIEW_SUBS = {
-  matrix: "利差(左轴) vs PE(右轴)。两者同时极端才构成强信号，背离即弱信号",
+  matrix: "利差(左轴) vs PE(右轴) · 虚线 = 近10年均值 ±1.618σ / ±2σ · 点线 = 10/90分位。两者同时极端才构成强信号，背离即弱信号",
   spread: "股债利差 = E/P − 10Y国债收益率，估值判定以全历史分位与信号矩阵为准",
   erp: "实际ERP = E/P − (10Y − CPI同比) · 剥离通胀后的风险补偿",
   cape: "价格 ÷ 通胀调整后10年平均盈利 · 关注长窗口分位而非绝对值",
