@@ -2,13 +2,11 @@
 """
 后台轮询器：常驻线程把各数据源拉进内存缓存，接口直接读缓存（毫秒级响应）。
 - 交易时段感知：盘中 4-5 秒刷新，收盘后降频，省请求也稳。
-- 数据源健康自检：腾讯/新浪/东财各自记录最近成功时间，前端状态栏展示当前链路。
 - 预警引擎：每次行情刷新后评估规则，触发写入 triggered.json（带 5 分钟冷却）。
 """
 import threading
 import time
 from datetime import datetime
-
 from . import sources, store
 
 STATE = {
@@ -41,7 +39,7 @@ def _get_status(source):
         return STATE["status"].get(source)
 
 
-# ---------------------------------------------------------------- 交易时段
+# 交易时段
 
 def market_phase():
     now = datetime.now()
@@ -80,8 +78,7 @@ def _session_active():
     return ph["stock"] in ("盘中", "集合竞价", "收盘竞价") or ph["futures"] in ("盘中", "夜盘")
 
 
-# ---------------------------------------------------------------- 各项刷新
-
+# 各项刷新
 def refresh_quotes():
     codes_idx = ["sh000001", "sz399001", "sz399006", "sh000688",
                  "sh000300", "sh000905", "sh000852"]
@@ -199,11 +196,11 @@ def refresh_sectors():
 def refresh_breadth():
     src_key = "em-breadth"
     try:
-        b = sources.em_breadth()               # 东财（含平盘家数）
+        b = sources.em_breadth()
         b["source"] = "eastmoney"
     except Exception:
         try:
-            b = sources.legulegu_breadth()     # 乐咕兜底（无平盘，含涨停/跌停）
+            b = sources.legulegu_breadth()
             src_key = "lgl-breadth"
         except Exception as e2:
             _mark(src_key, False, e2)
@@ -231,10 +228,9 @@ def refresh_news():
         _mark("news", False, e)
 
 
-# ---------------------------------------------------------------- 预警引擎
+# 预警引擎
 
 _ALERT_COOLDOWN = 300
-
 
 def check_alerts():
     with _lock:
@@ -273,7 +269,7 @@ def check_alerts():
             continue
 
 
-# ---------------------------------------------------------------- 主循环
+# 循环
 
 def _loop():
     t_q = t_f = t_r = t_s = t_n = t_b = 0.0
@@ -281,11 +277,11 @@ def _loop():
         active = _session_active()
         now = time.time()
         try:
-            if now - t_q >= (4 if active else 60):
+            if now - t_q >= (4 if active else 600):
                 refresh_quotes()
                 check_alerts()
                 t_q = time.time()
-            if now - t_f >= (5 if active else 90):
+            if now - t_f >= (5 if active else 900):
                 refresh_futures()
                 check_alerts()
                 t_f = time.time()
@@ -306,7 +302,6 @@ def _loop():
         with _lock:
             STATE["market_phase"] = market_phase()
         _stop.wait(1.0)
-
 
 def start():
     th = threading.Thread(target=_loop, name="market-poller", daemon=True)

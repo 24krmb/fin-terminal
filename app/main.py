@@ -317,7 +317,7 @@ def api_error():
 _SWVAL_STATE: dict = {"rows": [], "updated": 0, "source": "", "error": "", "chg_ok": 0, "last_date": ""}
 
 def _swval_loop():
-    """后台 15 分钟刷新一次申万行业估值（抓取约 30 个请求，不能阻塞 HTTP）。"""
+    """后台 30 分钟刷新一次申万行业估值（抓取约 30 个请求，不能阻塞 HTTP）。"""
     while True:
         try:
             d = sources.sw_valuation()
@@ -333,7 +333,7 @@ def _swval_loop():
                 _SWVAL_STATE.update(d)
             except Exception as e2:  # noqa: BLE001
                 _SWVAL_STATE["error"] = str(e2)
-        time.sleep(900)
+        time.sleep(1800)
 
 @app.get("/api/sw/valuation")
 def api_sw_valuation():
@@ -345,7 +345,7 @@ _ERP_STATE: dict = {"indexes": {}, "rf_last": {}, "updated": 0, "source": "", "e
 
 
 def _erp_loop():
-    """后台 30 分钟刷新一次股债利差/风险溢价数据（收益率与 PE 日频，更新不频繁）。"""
+    """后台 1 小时刷新一次股债利差/风险溢价数据（收益率与 PE 日频，更新不频繁）。"""
     while True:
         try:
             d = sources.erp_data()
@@ -354,7 +354,7 @@ def _erp_loop():
             _ERP_STATE.update(d)
         except Exception as e:  # noqa: BLE001
             _ERP_STATE["error"] = str(e)
-        time.sleep(1800)
+        time.sleep(3600)
 
 
 @app.get("/api/bottom/erp")
@@ -365,7 +365,7 @@ def api_bottom_erp():
 #  经济数据页（PMI / 10Y / 汇率 / 金银比 / M1M2 / LPR / 信贷 / 两融 / PPI）
 _ECON_STATE: dict = {"series": {}, "errors": {}, "updated": 0, "source": "", "error": ""}
 def _econ_loop():
-    """后台 30 分钟刷新一次经济数据（月度/日频，更新不频繁）。"""
+    """后台 1 小时刷新一次经济数据（月度/日频，更新不频繁）。"""
     while True:
         try:
             d = sources.econ_data()
@@ -374,7 +374,7 @@ def _econ_loop():
             _ECON_STATE.update(d)
         except Exception as e:  # noqa: BLE001
             _ECON_STATE["error"] = str(e)
-        time.sleep(1800)
+        time.sleep(3600)
 @app.get("/api/econ")
 def api_econ():
     return dict(_ECON_STATE)
@@ -386,7 +386,7 @@ _ARB_STATE: dict = {"series": {}, "errors": {}, "updated": 0, "source": "", "err
 
 
 def _arb_loop():
-    """后台 30 分钟刷新一次套利价差（日线数据，更新不频繁）。"""
+    """后台 1 小时刷新一次套利价差（日线数据，更新不频繁）。"""
     while True:
         try:
             d = sources.arb_data()
@@ -395,7 +395,7 @@ def _arb_loop():
             _ARB_STATE.update(d)
         except Exception as e:  # noqa: BLE001
             _ARB_STATE["error"] = str(e)
-        time.sleep(1800)
+        time.sleep(3600)
 
 
 @app.get("/api/arb")
@@ -409,7 +409,7 @@ _SW_STATE: dict = {"data": {}, "errors": {}, "updated": 0, "source": "", "error"
 
 
 def _sw_loop():
-    """后台 30 分钟刷新申万指数快照（日频收盘口径）。"""
+    """后台 1 小时刷新申万指数快照（日频收盘口径）。"""
     while True:
         try:
             d = sources.sw_index_data()
@@ -418,7 +418,7 @@ def _sw_loop():
             _SW_STATE.update(d)
         except Exception as e:  # noqa: BLE001
             _SW_STATE["error"] = str(e)
-        time.sleep(1800)
+        time.sleep(3600)
 
 
 @app.get("/api/sw")
