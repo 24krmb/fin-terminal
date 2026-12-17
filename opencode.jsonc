@@ -1,3 +1,10 @@
 {
-  "$schema": "https://opencode.ai/config.json"
+  "$schema": "https://opencode.ai/config.json",
+  "references": {
+    "fin-terminal": {
+      "repository": "24krmb/fin-terminal",
+      "branch": "main",
+      "description": "金融终端远程 Git 仓库，用于查阅已提交的代码与文档"
+    }
+  }
 }
