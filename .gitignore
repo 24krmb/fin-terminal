@@ -25,3 +25,4 @@ Thumbs.db
 # Agent scratch and local notes
 .workbuddy/
 .opencode/
+opencode.jsonc
