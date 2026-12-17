@@ -8,12 +8,10 @@ import uuid
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 _lock = threading.RLock()
-
-DEFAULT_WATCHLIST = ["sh603370","sz002594", "sh600719","sh600036", "sh601318","sz000858","sz002475","sz300059","sh600900",]
+DEFAULT_WATCHLIST = ["sz3003308","sz300750","sh600036","sh600900","sh600547","sz300059",]
 def _path(name):
     os.makedirs(DATA_DIR, exist_ok=True)
     return os.path.join(DATA_DIR, name)
-
 def _read(name, default):
     try:
         with open(_path(name), encoding="utf-8") as f:
@@ -28,11 +26,9 @@ def _write(name, obj):
     os.replace(tmp, _path(name))
 
 #  自选
-
 def get_watchlist():
     with _lock:
         return _read("watchlist.json", DEFAULT_WATCHLIST)
-
 def add_watch(symbol):
     with _lock:
         wl = get_watchlist()
@@ -40,7 +36,6 @@ def add_watch(symbol):
             wl.append(symbol)
             _write("watchlist.json", wl)
         return wl
-
 def remove_watch(symbol):
     with _lock:
         wl = [s for s in get_watchlist() if s != symbol]
@@ -48,7 +43,6 @@ def remove_watch(symbol):
         return wl
 
 #  预警
-
 def get_alerts():
     with _lock:
         return _read("alerts.json", [])
